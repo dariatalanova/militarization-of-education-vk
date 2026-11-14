@@ -59,15 +59,15 @@ KEYWORDS = [
     "подар.{0,10}солдат",
     "фронтовая.{0,5}открытка",
     "нашим.{0,5}героям",
-    "армейский.{0,5}душ",
+    "армейск.{0,5}душ",
     "открыт.{0,50}мемориальн.{0,10}доск",
     "блиндажн.{0,10}свеч",
     "лица героев",
     "zдай.{0,5}бумагу"
 ]
 
-BATCH_SIZE = 10
-OUTPUT_PATH = "../../data/filtered-data/posts_svo.csv"
+BATCH_SIZE = 1
+OUTPUT_PATH = "../../data/events/keywords/posts_svo.csv"
 
 def build_query(keywords):
     conditions = "\n    OR ".join([f"p.post_text ~* '{kw}'" for kw in keywords])

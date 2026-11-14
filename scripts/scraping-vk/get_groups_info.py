@@ -9,13 +9,13 @@ import os
 load_dotenv()
 TOKEN = os.environ['TOKEN_1']
 VK_API_VERSION = "5.139"
-OUTPUT_FILE = "../../data/auxiliary/groups_info.jsonl"
+OUTPUT_FILE = "../../data/vk/groups_info.jsonl"
 BATCH_SIZE = 500
 MAX_RETRIES = 3
 SLEEP_BETWEEN_REQUESTS = 1
 
 def GetIDs():
-    ids = list(set(pd.read_csv('../../data/auxiliary/id_groups.csv')['owner_id'].to_list()))
+    ids = list(set(pd.read_csv('../../data/reference/id_groups.csv')['owner_id'].to_list()))
     public_ids = [abs(num) for num in ids]
     return list(set(public_ids))
 

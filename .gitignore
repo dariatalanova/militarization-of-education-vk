@@ -19,6 +19,14 @@ env/
 .DS_Store
 Thumbs.db
 
-# Data
-data/filtered-data/
-data/raw-data/
+# Data: large files and personal data (names of school staff) stay out of git.
+# Only the data description and public reference tables are published.
+data/**
+!data/*/
+!data/README.md
+!data/reference/
+!data/reference/id_groups.csv
+!data/reference/PopulationData.csv
+
+# Jupyter
+.ipynb_checkpoints/

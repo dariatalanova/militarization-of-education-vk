@@ -9,7 +9,7 @@ import os
 load_dotenv()
 TOKEN = os.environ['TOKEN_1']
 VK_API_VERSION = "5.103"
-OUTPUT_FILE = "../../data/auxiliary/publics_uni.jsonl"
+OUTPUT_FILE = "../../data/vk/publics_uni.jsonl"
 RETRY_LIMIT = 3
 SLEEP_BETWEEN_REQUESTS = 3
 
@@ -42,7 +42,7 @@ def get_publics(keyword, city_id):
     return []
 
 def main():
-    cities = pd.read_csv("../../data/auxiliary/cities_50k.csv")["CityID"].dropna().astype(int).unique().tolist()
+    cities = pd.read_csv("../../data/vk/cities_50k.csv")["CityID"].dropna().astype(int).unique().tolist()
     keywords = ["университет", "факультет", "высшее учебное заведение", "институт",
                 "кафедра", "высшая школа"]
     collected_data = []

@@ -54,5 +54,5 @@ def insert_groups(filepath):
 
 
 if __name__ == '__main__':
-    filepath = '../../data/auxiliary/groups_info.jsonl'
+    filepath = '../../data/vk/groups_info.jsonl'
     insert_groups(filepath)

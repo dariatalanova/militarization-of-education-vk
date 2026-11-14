@@ -35,7 +35,7 @@ def get_cities(city, token=TOKEN, max_retries=3, delay=10):
 
     return []
 
-settlements = pd.read_csv("../../data/auxiliary/PopulationData.csv")
+settlements = pd.read_csv("../../data/reference/PopulationData.csv")
 
 settlements = settlements[settlements["population"] > 50000].reset_index(drop=True)
 
@@ -49,6 +49,6 @@ for city in tqdm(settlements["settlement"], desc="Обрабатываем го�
 df_cities = pd.DataFrame(data_cities)
 df_cities.rename(columns={"id": "CityID", "title": "CityName"}, inplace=True)
 
-output_file = "../../data/auxiliary/cities_50k.csv"
+output_file = "../../data/vk/cities_50k.csv"
 df_cities.to_csv(output_file, index=False)
 print(f"Данные сохранены в {output_file}")

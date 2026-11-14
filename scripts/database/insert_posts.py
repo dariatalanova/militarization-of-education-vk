@@ -101,5 +101,5 @@ def insert_posts_from_zip(folder_path, batch_size=10000):
 
 
 if __name__ == '__main__':
-    folder_path = '../../data/raw-data/'
+    folder_path = '../../data/vk/posts/'
     insert_posts_from_zip(folder_path)

@@ -1,41 +1,74 @@
 # Militarization of Education in Russia
 
-Detecting war-related events in Russian educational institutions through VK social network data.
+Detecting and exploring war-related events in Russian educational institutions through VK social network data.
 
-In December 2022, the Russian government mandated all state institutions — including schools, kindergartens, colleges, and universities — to maintain active VK accounts. This made VK a valuable archive for social research, as educational institutions regularly report on their activities on these pages.
+In December 2022, Russian law (270-FZ) required all state institutions — including schools, kindergartens, colleges and universities — to maintain official VK accounts. This made VK a valuable archive for social research, as educational institutions regularly report on their activities there.
 
-This project collects posts from over 65,000 educational institutions across Russia and identifies reports of events related to the war in Ukraine held with student participation.
+The project collected 102.8M posts from 67.7k accounts of educational institutions (January 2022 – June 2026) and identified about 1M reports of events related to the war in Ukraine held with pupils taking part. On top of this dataset, the thesis builds a retrieval-augmented tool for researchers and journalists ([`docs/thesis_proposal.pdf`](docs/thesis_proposal.pdf)).
 
-## Pipeline
+## Repository structure
 
 ```
-VK API → PostgreSQL → SQL filtering → LLM filtering → Semantic deduplication
+├── docs/            thesis and ML project proposals
+├── data/            not in git; description in data/README.md
+├── scripts/         data collection and filtering (pipeline below)
+└── rag_tool/        thesis: the RAG tool (SQL, text and photo search, Experiments 1–3)
+    └── photo_search/   photo search with CLIP: Experiment 3, also the ML course project
 ```
 
-### 1. Scraping (`scripts/scraping-vk/`)
-- `get_cities.py` — fetches a list of cities to scope the search
-- `get_groups.py` — retrieves VK group IDs for educational institutions by city
-- `get_groups_info.py` — collects metadata for each group (location, description)
-- `get_posts.py` — scrapes all posts from collected groups via VK API
+| Part | Status |
+|---|---|
+| Data collection and filtering (`scripts/`) | done |
+| RAG tool (`rag_tool/`): SQL and text retrieval, thesis Experiments 1–2 | planned, see [`rag_tool/README.md`](rag_tool/README.md) |
+| Photo search (`rag_tool/photo_search/`): Experiment 3, ML course project | in progress, see [`rag_tool/photo_search/README.md`](rag_tool/photo_search/README.md) |
 
-All group IDs used for scraping are available in `data/auxiliary/id_groups.csv`.
+## Data pipeline (`scripts/`)
 
-### 2. Database entry (`scripts/database/`)
-- `insert_posts.py` — batch inserts posts into the `posts` table (PostgreSQL)
-- `insert_groups.py` — inserts public metadata into the `publics` table
+```
+VK API → PostgreSQL → keyword filtering → deduplication → LLM: event filter → LLM: event format
+                                                                                      ↓
+                    institutions' websites → matching publics with organizations → account filtering
+```
 
-### 3. SQL filtering (`scripts/database/`)
-- `filtering_keywords.py` — queries the database for posts containing keywords related to military-patriotic activity; joins with the `publics` table to enrich with location data
+### 1. VK scraping (`scripts/scraping-vk/`)
+- `get_cities.py` — list of cities to scope the search
+- `get_groups.py` — VK group ids of educational institutions by city
+- `get_groups_info.py` — metadata for each group (location, description)
+- `get_posts.py` — all posts of the collected groups
+- `get_sites.py` — website links of the groups
+- `get_photos.py` — photos of the final event posts: `links` collects photo URLs, `download` saves the images
 
-### 4. LLM filtering (`scripts/llm-filtering/`)
-- `events_detection_llm.py` — classifies filtered posts using two quantized models (IlyaGusev/saiga_llama3_8b and Qwen/Qwen2.5-7B-Instruct); keeps only posts describing a concrete military-patriotic event related to the war in Ukraine held at an educational institution with student participation; model performance is evaluated on a manually annotated dataset.
+All group ids are in `data/reference/id_groups.csv`.
 
-### 5. Semantic deduplication (`scripts/semantic-duplication/`)
-- `deduplication.py` — removes near-identical posts within the same city and a 2-day time window using TF-IDF cosine similarity
+### 2. Database (`scripts/database/`)
+- `insert_posts.py`, `insert_groups.py` — load posts and publics into PostgreSQL
+- `filtering_keywords.py` — selects posts with a war-related lexicon (Russian inflected forms) and joins public metadata
+
+### 3. Deduplication (`scripts/deduplication/`)
+- `deduplication.ipynb` — removes near-identical posts published on the same day (TF-IDF cosine similarity)
+
+### 4. LLM classification (`scripts/llm/`)
+- `llm.ipynb` (Google Colab, Qwen2.5-Instruct)
+  - event filter: keeps posts that report a specific event held by the institution, linked to the war, with pupils taking part (91.8% accuracy, F1 93.8% on 427 hand-labelled posts) → `llm_filter_*.csv`
+  - event format: assigns one or more of eight formats → `llm_topics_*.csv`, **the final dataset**
+
+### 5. Institutions' websites (`scripts/scraping-sites/`)
+Institution type, INN and staff from official websites:
+- `get_gosweb.py` — sites on the Gosuslugi (gosweb) platform
+- `get_mskobr.py` — Moscow schools (mskobr.ru)
+- `get_tatar.py` — Tatarstan schools (edu.tatar.ru)
+- `get_sveden.py` — other sites, section «Сведения об образовательной организации» (`/sveden/`)
+- `get_documents.py` — catalogue of documents on school websites (links only): curriculum, academic calendar, timetables, menus, exams, methodological recommendations, etc., with document type and school year → `data/sites/documents/school_documents.csv`. Sites that do not open directly are retried through a Russian proxy (`PROXY_URL` in `.env`)
+- `night_run.sh` — overnight run of `get_sveden.py`
+
+### 6. Matching publics with organizations (`scripts/merging/`)
+- `build_reference.py` — reference table of publics: names, sites, INN
+- `merge_orgs.py` — merges VK groups with organizations
+- `get_orgs.py` — organization data from DaData by INN / name
+- `export_final.py` — final institutions table; used to drop accounts outside general education (music and sports schools etc.)
 
 ## Requirements
 
-- Python 3.9+
-- VK API access token (required for scraping)
-- PostgreSQL database credentials
-- GPU recommended for LLM filtering step (tested on Google Colab with A100)
+- Python 3.11, packages in `requirements.txt`
+- `.env` (template: `.env.example`) with VK API tokens (`TOKEN_*`), PostgreSQL credentials (`DB_*`) and `DADATA_TOKEN`
+- GPU for the LLM steps (run on Google Colab with A100)

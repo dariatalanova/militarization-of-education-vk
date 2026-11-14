@@ -1,0 +1,71 @@
+# RAG tool
+
+Question answering over reports of Russian educational institutions on war-related events: a retrieval-augmented tool for researchers and journalists. This is the thesis project. Proposal: [`docs/thesis_proposal.pdf`](../docs/thesis_proposal.pdf).
+
+The tool answers three kinds of requests:
+
+- **quantitative** ("How many schools held war-related events in 2025?") are turned into SQL over the event table;
+- **qualitative** ("How do teachers explain the reasons for the 'special military operation' to children?") are answered from the most relevant posts, with citations;
+- **photo** queries are answered with CLIP search over the photos of the posts.
+
+A router chooses one or more of these strategies for each question and extracts filters (year, institution type, region…). Photo search (Experiment 3) is also the Machine Learning course project and lives in [`photo_search/`](photo_search/README.md).
+
+## Research question
+
+Which architecture of a retrieval-augmented tool best answers questions about war propaganda in Russian educational institutions, based on the reports these institutions publish on VK?
+
+### Experiment 1: quantitative questions
+
+Does a hybrid approach with SQL templates and an LLM fallback give more accurate answers than SQL written entirely by the LLM?
+
+| Approach | What happens |
+|---|---|
+| 1. LLM-written SQL | The LLM writes the SQL from the question, the table description and a few example queries; the query runs read-only |
+| 2. Templates with fallback | The router picks a pre-written template (counts, trends over time, comparisons by format or age) and the LLM fills in the parameters; if no template fits, the LLM writes the SQL as in approach 1 |
+
+Metric: share of correct answers against reference numbers computed by direct SQL.
+
+### Experiment 2: qualitative questions
+
+Which better bridges the gap between users' questions and the language of the posts: rewriting the query with HyDE or verifying the retrieved candidates with an LLM?
+
+| Approach | What happens |
+|---|---|
+| A. Baseline | The question is turned into a vector; the 15–20 closest posts are retrieved with the router's filters |
+| B. HyDE | The LLM writes several hypothetical posts; their vectors are averaged into the query vector |
+| C. Candidate verification | The LLM checks the baseline's candidates and keeps and re-ranks only the relevant ones |
+
+Metric: relevance of the retrieved posts against hand-labelled relevant posts.
+
+### Experiment 3: photo search
+
+Does rewriting the query into visual descriptions, alone or combined with verification by a vision-language model, improve retrieval over an off-the-shelf CLIP? See [`photo_search/README.md`](photo_search/README.md).
+
+### Answer generation
+
+Answers to qualitative questions use only the retrieved posts, cite them, and refuse when there is no evidence. Measured: validity of citations and the share of correct refusals on unanswerable questions.
+
+## Data
+
+The final event dataset (`data/events/topics/llm_topics_*.csv`, 994k events from 51k accounts) built by the pipeline in [`scripts/`](../scripts), stored in PostgreSQL with pgvector. See [`data/README.md`](../data/README.md).
+
+## Planned structure
+
+```
+rag_tool/
+├── README.md
+├── embed_posts.py      text embeddings of the posts (multilingual model) → pgvector
+├── questions/          test set: quantitative, qualitative and unanswerable questions with reference answers
+├── router.py           strategies (SQL, text search, photo search) and filters
+├── sql/                Experiment 1: LLM-written SQL, templates with fallback
+├── retrieval/          Experiment 2: baseline, HyDE, candidate verification
+├── photo_search/       Experiment 3: CLIP photo search (ML course project)
+├── answer.py           answer generation with citations and refusals
+├── evaluate.py         metrics for Experiments 1–2 and answer generation
+├── notebooks/          error analysis
+└── app/                interface and dashboard (timeline, map, charts by format and age; faces blurred)
+```
+
+## Status
+
+Planned. Next: post embeddings and the test set of questions.
