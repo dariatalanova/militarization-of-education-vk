@@ -1,6 +1,7 @@
 import os
 import re
 import sys
+import gzip
 import json
 import time
 import html
@@ -11,6 +12,14 @@ from html.parser import HTMLParser
 from urllib.parse import urlsplit, urljoin
 import requests
 import pandas as pd
+
+
+def OpenText(path, mode='r', **kwargs):
+    """Текстовый файл; .gz читается и дописывается как сжатый"""
+    if path.endswith('.gz'):
+        return gzip.open(path, mode + 't', encoding='utf-8', **kwargs)
+    return open(path, mode, encoding='utf-8', **kwargs)
+
 
 # обычные сайты школ и детсадов: раздел «Сведения об образовательной организации» по стандарту Рособрнадзора
 # (/sveden/managers, /sveden/employees, …) с микроразметкой itemprop — один формат на всех конструкторах
@@ -33,7 +42,7 @@ COVERED_REDIRECT = re.compile(r'gosuslugi\.ru|mskobr\.ru|edu\.tatar\.ru', re.I)
 BLOCK_CODES = {401, 403, 418, 451, 'block_page'}
 BLOCK_PAGE = re.compile(r'<title>[^<]*(?:403|Доступ запрещ|Forbidden|Сайт заблокирован)', re.I)
 # второй проход: сайты без стандартных адресов /sveden/ — ищем раздел по ссылкам с главной
-DISCOVER_FILE = os.path.join(DATA_DIR, 'sites', 'raw', 'sveden_discover_raw.jsonl')
+DISCOVER_FILE = os.path.join(DATA_DIR, 'sites', 'raw', 'sveden_discover_raw.jsonl.gz')
 DISCOVER_STATUSES = {'no_sveden', 'no_microdata'}
 SVED_LINK = re.compile(r'[СC]ведения\s+об?\s+(?:образовательн|ОО\b|организац|учрежд)|^\s*[СC]ведения\s+об\s+ОО', re.I)
 SVED_HREF = re.compile(r'sveden|svedenija_ob|svedeniya-ob', re.I)
@@ -336,7 +345,7 @@ def LastStatus(raw_file, attempts=None):
     """Последний статус каждого сайта; attempts (если передан) — сколько раз сайт уже собирали"""
     last_status = {}
     if os.path.exists(raw_file):
-        with open(raw_file, encoding='utf-8') as file:
+        with OpenText(raw_file) as file:
             for line in file:
                 try:
                     site = json.loads(line)
@@ -395,7 +404,7 @@ def Scrape(limit=None, retry=False, discover=False):
             except Exception as e:  # noqa: BLE001  один сайт не должен ронять весь прогон
                 result = {'base': base, 'status': 'error', 'error': repr(e)[:300], 'pages': {}}
         with write_lock:
-            with open(raw_file, 'a', encoding='utf-8') as file:
+            with OpenText(raw_file, 'a') as file:
                 file.write(json.dumps(result, ensure_ascii=False) + '\n')
             counts[result['status']] = counts.get(result['status'], 0) + 1
             n = sum(counts.values())
@@ -514,7 +523,7 @@ def TextDirector(text):
 def ReadRaw(raw_file):
     sites = {}
     if os.path.exists(raw_file):
-        with open(raw_file, encoding='utf-8') as file:
+        with OpenText(raw_file) as file:
             for line in file:
                 try:
                     site = json.loads(line)

@@ -1,6 +1,7 @@
 import os
 import re
 import sys
+import gzip
 import json
 import time
 import html
@@ -11,6 +12,14 @@ import concurrent.futures
 import requests
 import pandas as pd
 from tqdm import tqdm
+
+
+def OpenText(path, mode='r', **kwargs):
+    """Текстовый файл; .gz читается и дописывается как сжатый"""
+    if path.endswith('.gz'):
+        return gzip.open(path, mode + 't', encoding='utf-8', **kwargs)
+    return open(path, mode, encoding='utf-8', **kwargs)
+
 
 # пути от папки скрипта — чтобы работало из любой текущей директории
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data')
@@ -23,7 +32,7 @@ PEOPLE_LINKS_FILE = os.path.join(DATA_DIR, 'sites', 'people', 'school_people_lin
 # детские сады — отдельные файлы
 KG_RAW_FILE = os.path.join(DATA_DIR, 'sites', 'raw', 'gosweb_kg_raw.jsonl')
 # личные страницы сотрудников и страница «Образование» (численность обучающихся)
-PROFILES_RAW_FILE = os.path.join(DATA_DIR, 'sites', 'raw', 'gosweb_profiles_raw.jsonl')
+PROFILES_RAW_FILE = os.path.join(DATA_DIR, 'sites', 'raw', 'gosweb_profiles_raw.jsonl.gz')
 KG_INFO_FILE = os.path.join(DATA_DIR, 'sites', 'info', 'kindergarten_info.csv')
 KG_PEOPLE_FILE = os.path.join(DATA_DIR, 'sites', 'people', 'kindergarten_people.csv')
 KG_PEOPLE_LINKS_FILE = os.path.join(DATA_DIR, 'sites', 'people', 'kindergarten_people_links.csv')
@@ -546,7 +555,7 @@ def ScrapeProfiles(limit=None, test=False):
         tasks = [t for t in tasks if t[1] == 'profile'][::5000][:60]
     done = set()
     if os.path.exists(PROFILES_RAW_FILE):
-        with open(PROFILES_RAW_FILE, encoding='utf-8') as file:
+        with OpenText(PROFILES_RAW_FILE) as file:
             for line in file:
                 try:
                     done.add(json.loads(line)['url'])
@@ -572,7 +581,7 @@ def ScrapeProfiles(limit=None, test=False):
                     pbar.update(1)
                     continue
                 if not stop_event.is_set() and res['status']['page'] is not None:
-                    with write_lock, open(PROFILES_RAW_FILE, 'a', encoding='utf-8') as file:
+                    with write_lock, OpenText(PROFILES_RAW_FILE, 'a') as file:
                         file.write(json.dumps(res, ensure_ascii=False) + '\n')
                 pbar.update(1)
             if stop_event.is_set():
@@ -833,7 +842,7 @@ def ScrapeStatus(status):
 def ReadRaw(raw_file=RAW_FILE):
     """Читает собранное; недописанную последнюю строку (сбор ещё идёт) пропускает"""
     raw = []
-    with open(raw_file, encoding='utf-8') as file:
+    with OpenText(raw_file) as file:
         for line in file:
             try:
                 raw.append(json.loads(line))

@@ -1,6 +1,8 @@
 import os
 import re
 import sys
+import csv
+import gzip
 import json
 import time
 import html
@@ -37,8 +39,8 @@ load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data')
 PUBLICS_FILE = os.path.join(DATA_DIR, 'orgs', 'reference_publics.csv')
 SVEDEN_RAW_FILE = os.path.join(DATA_DIR, 'sites', 'raw', 'sveden_raw.jsonl')
-RAW_FILE = os.path.join(DATA_DIR, 'sites', 'documents', 'documents_raw.jsonl')
-DOCS_FILE = os.path.join(DATA_DIR, 'sites', 'documents', 'school_documents.csv')
+RAW_FILE = os.path.join(DATA_DIR, 'sites', 'documents', 'documents_raw.jsonl.gz')
+DOCS_FILE = os.path.join(DATA_DIR, 'sites', 'documents', 'school_documents.csv.gz')
 SITES_FILE = os.path.join(DATA_DIR, 'sites', 'documents', 'school_documents_sites.csv')
 LOG_FILE = os.path.join(DATA_DIR, 'logs', 'documents_errors.log')
 
@@ -140,6 +142,13 @@ def Log(message):
     print(line, flush=True)
     with open(LOG_FILE, 'a', encoding='utf-8') as file:
         file.write(line + '\n')
+
+
+def OpenText(path, mode='r', **kwargs):
+    """Текстовый файл; .gz читается и дописывается как сжатый"""
+    if path.endswith('.gz'):
+        return gzip.open(path, mode + 't', encoding='utf-8', **kwargs)
+    return open(path, mode, encoding='utf-8', **kwargs)
 
 
 def Clean(text):
@@ -382,7 +391,7 @@ def DeadBases():
     """Сайты, у которых при сборе «Сведений» не нашлось DNS-записи, — их не обходим"""
     dead = {}
     if os.path.exists(SVEDEN_RAW_FILE):
-        with open(SVEDEN_RAW_FILE, encoding='utf-8') as file:
+        with OpenText(SVEDEN_RAW_FILE) as file:
             for line in file:
                 try:
                     site = json.loads(line)
@@ -395,7 +404,7 @@ def DeadBases():
 def LastStatus():
     status, attempts = {}, {}
     if os.path.exists(RAW_FILE):
-        with open(RAW_FILE, encoding='utf-8') as file:
+        with OpenText(RAW_FILE) as file:
             for line in file:
                 try:
                     site = json.loads(line)
@@ -452,7 +461,7 @@ def Scrape(limit=None, retry=False, gosweb=False):
                     gosweb_state['resume_at'] = time.time() + GOSWEB_PAUSE
                     gosweb_state['fails'] = 0
         with write_lock:
-            with open(RAW_FILE, 'a', encoding='utf-8') as file:
+            with OpenText(RAW_FILE, 'a') as file:
                 file.write(json.dumps(result, ensure_ascii=False) + '\n')
             counts[result['status']] = counts.get(result['status'], 0) + 1
             n = sum(counts.values())
@@ -638,53 +647,67 @@ def Ext(url):
     return None
 
 
-def ReadRaw():
-    sites = {}
-    with open(RAW_FILE, encoding='utf-8') as file:
-        for line in file:
+def BestRecords():
+    """Номера строк с лучшей записью каждого сайта в сыром файле (файл в несколько ГБ целиком в память не влезает).
+    Повтор заменяет прошлую запись, только если он удачнее"""
+    best = {}
+    with OpenText(RAW_FILE) as file:
+        for number, line in enumerate(file):
             try:
                 site = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            # повтор заменяет прошлую запись, только если он удачнее
-            old = sites.get(site['base'])
-            if old is None or len(site.get('docs', [])) >= len(old.get('docs', [])):
-                sites[site['base']] = site
-    return sites
+            n_docs = len(site.get('docs', []))
+            old = best.get(site['base'])
+            if old is None or n_docs >= old[1]:
+                best[site['base']] = (number, n_docs)
+    return {number for number, _ in best.values()}
 
 
 def Build():
     ref = Targets()
-    sites = ReadRaw()
-    rows, site_rows = [], []
-    for base, site in sites.items():
-        types = {}
-        for doc in site.get('docs', []):
-            doc_type, source = Classify(doc)
-            year, date = SchoolYear(doc, doc_type)
-            types[doc_type] = types.get(doc_type, 0) + 1
-            rows.append({'base': base, 'doc_type': doc_type, 'type_source': source, 'school_year': year,
-                         'date': date, 'ext': Ext(doc['url']), 'link_text': doc.get('text') or doc.get('title'),
-                         'itemprop': doc.get('itemprop'), 'heading': doc.get('heading'), 'url': doc['url'],
-                         'page': doc['page']})
-        site_rows.append({'base': base, 'status': site['status'], 'final': site.get('final'),
-                          'n_pages': len(site.get('pages', [])), 'n_docs': len(site.get('docs', [])), **types})
     publics = ref[['id', 'public_name', 'region', 'inn', 'base']].drop_duplicates()
     # один сайт — несколько пабликов: id через «;», чтобы документ не дублировался
     ids = publics.groupby('base').agg(ids=('id', lambda s: ';'.join(sorted(set(s)))),
                                       public_name=('public_name', 'first'), region=('region', 'first'),
-                                      inn=('inn', lambda s: ';'.join(sorted(set(s.dropna())))))
-    docs = pd.DataFrame(rows).merge(ids, left_on='base', right_index=True, how='left')
+                                      inn=('inn', lambda s: ';'.join(sorted(set(s.dropna()))))).to_dict('index')
+    empty = {'ids': None, 'public_name': None, 'region': None, 'inn': None}
     columns = ['ids', 'public_name', 'region', 'inn', 'base', 'doc_type', 'type_source', 'school_year', 'date', 'ext',
                'link_text', 'itemprop', 'heading', 'url', 'page']
-    docs[columns].to_csv(DOCS_FILE, index=False)
-    site_table = pd.DataFrame(site_rows).merge(ids, left_on='base', right_index=True, how='left')
+    best = BestRecords()
+    site_rows, n_docs, doc_counts, doc_sites = [], 0, {}, {}
+    # документы пишем построчно, по одному сайту за раз
+    with OpenText(RAW_FILE) as raw, OpenText(DOCS_FILE, 'w', newline='') as out:
+        writer = csv.DictWriter(out, fieldnames=columns)
+        writer.writeheader()
+        for number, line in enumerate(raw):
+            if number not in best:
+                continue
+            site = json.loads(line)
+            base = site['base']
+            info = ids.get(base, empty)
+            types = {}
+            for doc in site.get('docs', []):
+                doc_type, source = Classify(doc)
+                year, date = SchoolYear(doc, doc_type)
+                types[doc_type] = types.get(doc_type, 0) + 1
+                writer.writerow({**info, 'base': base, 'doc_type': doc_type, 'type_source': source, 'school_year': year,
+                                 'date': date, 'ext': Ext(doc['url']), 'link_text': doc.get('text') or doc.get('title'),
+                                 'itemprop': doc.get('itemprop'), 'heading': doc.get('heading'), 'url': doc['url'],
+                                 'page': doc['page']})
+            n_docs += sum(types.values())
+            for doc_type, n in types.items():
+                doc_counts[doc_type] = doc_counts.get(doc_type, 0) + n
+                doc_sites[doc_type] = doc_sites.get(doc_type, 0) + 1
+            site_rows.append({**info, 'base': base, 'status': site['status'], 'final': site.get('final'),
+                              'n_pages': len(site.get('pages', [])), 'n_docs': len(site.get('docs', [])), **types})
+    site_table = pd.DataFrame(site_rows)
     site_table.to_csv(SITES_FILE, index=False)
-    Log(f'{DOCS_FILE}: {len(docs)} документов с {docs["base"].nunique()} сайтов')
+    with_docs = (site_table['n_docs'] > 0).sum()
+    Log(f'{DOCS_FILE}: {n_docs} документов с {with_docs} сайтов')
     Log('Сайтов по статусу: ' + str(site_table['status'].value_counts().to_dict()))
-    counts = docs.groupby('doc_type')['base'].agg(['size', 'nunique']).sort_values('size', ascending=False)
+    counts = pd.DataFrame({'size': doc_counts, 'nunique': doc_sites}).sort_values('size', ascending=False)
     Log('Типы (документов / сайтов):\n' + counts.to_string())
-
 
 if __name__ == '__main__':
     if '--build' in sys.argv:
