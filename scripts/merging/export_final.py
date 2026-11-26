@@ -36,6 +36,45 @@ NOT_SCHOOL = re.compile(
 STRICT_NOT_SCHOOL = re.compile(r'школ\w* искусств|хоров\w* школ|\bМ[АБК]?УДО\b|высш\w* школ', re.IGNORECASE)
 # профессиональные образовательные учреждения: ГБПОУ, БПОУ, ГАПОУ, КГБ ПОУ (с учётом регистра)
 PROFESSIONAL = re.compile(r'(?<![А-ЯЁа-яё])[А-ЯЁ]{0,4}\s?П[АБК]?ОУ(?![а-яё])')
+# колледжи и вузы — не мусор, а отдельные типы: ищем среди «другого» по названию паблика и юрлицу
+COLLEGE = re.compile(r'колледж|техникум|училищ|\bСПО\b|профессиональн\w* (?:лице|училищ|образова)'
+                     r'|центр\w* профессиональн|\b[А-ЯЁ]?ЦПО\b', re.IGNORECASE)
+UNIVERSITY = re.compile(r'университет|институт|факультет|кафедр|\bвуз|высш\w* школ|студен|государственн\w* академи'
+                        r'|академи\w* (?:наук|МВД|МЧС|ФСИН|ФСБ|гражданск|права|управлени|медицин|сельскохоз)'
+                        r'|(?:инженерн|техническ|технологическ|президентск|аграрн|медицинск|педагогическ|ветеринарн'
+                        r'|юридическ|экономическ|морск|авиацион|военн|театральн|художественн|музыкальн)\w* академи',
+                        re.IGNORECASE)
+# аббревиатуры вузов (МГУ, ТувГУ, ПГАУ, НГЛУ, СПбПУ, НИЯУ) и «ФГБОУ ВО»; без О и Б перед У — не ОГКОУ, ОГБУ
+UNIVERSITY_ABBR = re.compile(r'\b[А-ЯЁ][А-ЯЁа-яё]{0,5}(?:Г[АВ-НП-ЯЁ]{0,2}У|ПУ|ЯУ)\b|\bФ[ГБАК]+ОУ\s*ВО\b|\bНИУ\b')
+# не колледжи и не вузы, хотя похоже: повышение квалификации учителей, детские «академии» и «институты»
+NOT_HIGHER = re.compile(r'развити\w* образовани|повышени\w* квалификаци|усовершенствовани\w* учител|ДПО\b|\bИРО\b|\bИПК\b|\bдетск|школьн|юн(?:ых|ого|арм)'
+                        r'|\bдошкол|творчеств|талант', re.IGNORECASE)
+# только для вузов: КГАУ «…дом-интернат» (ГАУ — гос. автономное учреждение), коммерческие курсы
+NOT_UNIVERSITY = re.compile(r'интернат|обслуживан|социальн\w* защит|онлайн|online|\bочно\b|астролог|эзотер|нумеролог'
+                            r'|психотерап|психоанализ|практическ\w* психолог|прикладн\w* психолог|\bтаро\b|коуч|курсы'
+                            r'|драйв|вольн\w* университет|корпоративн|библии', re.IGNORECASE)
+COLLEGE_OKVED = re.compile(r'^(?:85\.21|80\.22)')
+UNIVERSITY_OKVED = re.compile(r'^(?:85\.22|80\.30)')
+# типы, по которым строятся таблицы о школах и детсадах (ИНН, сайты, директора)
+SCHOOL_TYPES = ['школа', 'детсад', 'школа_детсад', 'объединение при школе', 'объединение при детсаде']
+
+
+def HigherType(name, org_name='', okved=''):
+    """колледж / вуз по названию паблика, названию юрлица и ОКВЭД; None — не колледж и не вуз"""
+    name, org_name, okved = (x if isinstance(x, str) else '' for x in (name, org_name, okved))
+    if NOT_HIGHER.search(name):
+        return None
+    if COLLEGE.search(name) or PROFESSIONAL.search(name) or COLLEGE_OKVED.match(okved) \
+            or 'ПРОФЕССИОНАЛЬН' in org_name.upper():
+        return 'колледж'
+    if NOT_UNIVERSITY.search(name):
+        return None
+    if UNIVERSITY.search(name) or UNIVERSITY_ABBR.search(name) or UNIVERSITY_OKVED.match(okved) \
+            or 'ВЫСШЕГО ОБРАЗОВАНИЯ' in org_name.upper():
+        return 'вуз'
+    return None
+
+
 # ОКВЭД общего и дошкольного образования (85.1x — ОКВЭД-2, 80.10/80.21 — старый ОКВЭД)
 GENERAL_OKVED = re.compile(r'^(?:85\.1[1-4]|80\.10|80\.21)')
 # детсад при ППМС-центре или ЦДО — всё равно детсад; частная школа часто с ОКВЭД доп. образования
@@ -135,6 +174,10 @@ def Institutions(orgs):
     institution_type[attached] = institution_type[attached].map(
         lambda t: 'объединение при детсаде' if t == 'детсад' else 'объединение при школе')
     institution_type[other | excluded | irrelevant] = 'другое'
+    # колледжи и вузы — отдельные типы; ручная метка «нерелевантный» важнее
+    higher = pd.Series([HigherType(n, o, k) for n, o, k in zip(name, org_name, okved)], index=ref.index)
+    higher[~(other | excluded) | irrelevant] = None
+    institution_type[higher.notna()] = higher[higher.notna()]
     institution_type[deleted] = 'удалённая страница'
     out = pd.DataFrame({'id': ref['id'], 'public_name': ref['public_name'], 'institution_type': institution_type,
                         'inn': ref['final_inn'], 'site': ref['site']})
@@ -143,7 +186,7 @@ def Institutions(orgs):
     print(out['institution_type'].value_counts().to_string())
     print(f"С ИНН: {out['inn'].notna().sum()}, с сайтом: {out['site'].notna().sum()}")
     # файлы 2 и 3 — только по школам, детсадам и объединениям при них
-    return out[~out['institution_type'].isin(['другое', 'удалённая страница'])]
+    return out[out['institution_type'].isin(SCHOOL_TYPES)]
 
 
 # ---------- объединения вместо отсутствующего учреждения ----------

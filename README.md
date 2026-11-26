@@ -4,7 +4,7 @@ Detecting and exploring war-related events in Russian educational institutions t
 
 In December 2022, Russian law (270-FZ) required all state institutions — including schools, kindergartens, colleges and universities — to maintain official VK accounts. This made VK a valuable archive for social research, as educational institutions regularly report on their activities there.
 
-The project collected 102.8M posts from 67.7k accounts of educational institutions (January 2022 – June 2026) and identified 931k reports from 47.4k schools, kindergartens and their associations about events related to the war in Ukraine held with pupils taking part (`data/events/final/`). On top of this dataset, the thesis builds a retrieval-augmented tool for researchers and journalists ([`docs/thesis_proposal.pdf`](docs/thesis_proposal.pdf)).
+The project collected 102.8M posts from 67.7k accounts of educational institutions (January 2022 – June 2026) and identified 992k reports from 50.5k schools, kindergartens, colleges and universities about events related to the war in Ukraine held with pupils taking part (`data/events/final/`). On top of this dataset, the thesis builds a retrieval-augmented tool for researchers and journalists ([`docs/thesis_proposal.pdf`](docs/thesis_proposal.pdf)).
 
 ## Repository structure
 
@@ -70,8 +70,8 @@ Institution type, INN and staff from official websites:
 - `build_reference.py` — reference table of publics: names, sites, INN
 - `merge_orgs.py` — merges VK groups with organizations
 - `get_orgs.py` — organization data from DaData by INN / name
-- `export_final.py` — final institutions table; used to drop accounts outside general education (music and sports schools, colleges, universities etc.)
-- `build_final_events.py` — **the final dataset**: event posts from `llm_topics_*.csv` of schools, kindergartens and their associations only, with institution type and region, duplicates removed, event formats re-parsed → `data/events/final/`
+- `export_final.py` — final institutions table: type of each public (school, kindergarten, association, college, university, other = music and sports schools, additional education, non-educational)
+- `build_final_events.py` — **the final dataset**: event posts from `llm_topics_*.csv` of schools, kindergartens, their associations, colleges and universities (music and sports schools, other additional education and non-educational accounts dropped), with institution type and region, duplicates removed, event formats re-parsed → `data/events/final/`
 
 ## Requirements
 

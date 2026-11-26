@@ -34,9 +34,11 @@ data/
 
 ## Final dataset: `events/final/`
 
-**The final event posts are `events/final/events.csv.gz`** (931,447 posts, 312 MB) **with `events/final/publics.csv`** (one row per public). Built by `scripts/merging/build_final_events.py` from the raw LLM output in `topics/`:
+**The final event posts are `events/final/events.csv.gz`** (992,289 posts from 50,529 publics, ~340 MB) **with `events/final/publics.csv`** (one row per public). Built by `scripts/merging/build_final_events.py` from the raw LLM output in `topics/`:
 
-- only publics of type `школа`, `детсад`, `школа_детсад`, `объединение при школе`, `объединение при детсаде` are kept; colleges, universities, music and sports schools, other additional education and deleted pages (`другое`, `удалённая страница`: 76,319 posts) are dropped;
+- publics of type `школа`, `детсад`, `школа_детсад`, `объединение при школе`, `объединение при детсаде`, `колледж`, `вуз` are kept;
+- only non-educational and out-of-scope accounts are dropped (`другое`, `удалённая страница`: 2,346 publics, 15,477 posts): music, art and sports schools, other additional education (ДДТ, ЦДО), private courses, centres for children without parental care, care homes, institutes for teacher training (ИРО, ДПО), publics hand-labelled irrelevant in `vk/public_kind.csv`;
+- publics typed `другое` in `orgs/institutions.csv` are re-checked by their current name in the posts and their description (`type_source` = `recheck`, 239 publics): renamed publics, colleges named only by an abbreviation («ЛТПИТУ» — «Official group of Lebedyan technical college…»), preschool departments of schools («ДО «Берёзка» МОУ СОШ № 1» — «ДО» = дошкольное отделение, unlike «МБУ ДО» = additional education), groups and associations of schools named in the description («Юнармейский отряд» — «…в МБОУ "Лицей № 18"»);
 - the duplicate post is removed;
 - `category_ids` is re-parsed from the model answer: digits inside the free text of format 8 are ignored ("Зарница 2.0", "Пост №1"), the explanation the model sometimes adds after the list is ignored; the order of the model answer is kept.
 
@@ -47,7 +49,7 @@ data/
 | `id` | `<owner_id>_<post_id>`, unique post id |
 | `owner_id`, `post_id` | VK group id (negative) and post id |
 | `post_date`, `post_text` | post date and text |
-| `category_ids` | event formats 1–8, comma-separated, in the order of the model answer (8 = other); empty for 556 unparsable answers |
+| `category_ids` | event formats 1–8, comma-separated, in the order of the model answer (8 = other); empty for 531 posts with an unparsable answer |
 | `llm_response_topic` | raw answer of the format classifier (free text of format 8 in brackets) |
 
 `publics.csv` — all 52,875 publics that have event posts (join on `id` = `abs(owner_id)`):
@@ -57,9 +59,9 @@ data/
 | `id`, `public_name`, `public_description` | VK public |
 | `city_id`, `city_name` | city of the public in VK |
 | `n_posts` | event posts in `topics/` |
-| `institution_type`, `type_source` | type from `orgs/institutions.csv` (`institutions`) or, for 151 publics missing there, by keywords in the name (`name`) |
+| `institution_type`, `type_source` | type from `orgs/institutions.csv` (`institutions`), by keywords in the public name in the posts for publics missing there (`name`), or re-checked by name and description (`recheck`) |
 | `inn`, `site` | INN and website of the institution |
-| `region`, `region_source` | region from `orgs/reference_publics.csv` (`reference`, 29,035) or from the VK city when ≥95% of publics of that city with a known region share one (`city`, 19,193); unknown for 4,647 |
+| `region`, `region_source` | region from `orgs/reference_publics.csv` (`reference`) or from the VK city when ≥95% of publics of that city with a known region share one (`city`); known for 91.9% of kept publics (95.0% of posts) |
 | `kept` | the public's posts are in `events.csv.gz` |
 
 ### Raw LLM output: `events/topics/`

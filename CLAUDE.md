@@ -21,7 +21,7 @@ Master's thesis: a retrieval-augmented tool for researchers and journalists that
 
 `data/` is **not in git** (large files and personal data); only `data/README.md` and `data/reference/` are tracked. On a new machine the data must be copied separately. For photo search you need:
 
-- `data/events/final/events.csv.gz` + `publics.csv` — **the final dataset**: 931k war-related event posts of schools, kindergartens and their associations (312 MB), and their publics with institution type and region (built by `scripts/merging/build_final_events.py` from the raw LLM output `data/events/topics/llm_topics_1..18.csv`). Column `category_ids` = event formats 1–8. Photos of dropped publics are still in `photos.csv`: filter by the post ids of `events.csv.gz`.
+- `data/events/final/events.csv.gz` + `publics.csv` — **the final dataset**: 992k war-related event posts of schools, kindergartens, their associations, colleges and universities (~340 MB; music/sports schools and other non-general accounts dropped), and their publics with institution type and region (built by `scripts/merging/build_final_events.py` from the raw LLM output `data/events/topics/llm_topics_1..18.csv`). Column `category_ids` = event formats 1–8. Photos of dropped publics are still in `photos.csv`: filter by the post ids of `events.csv.gz`.
 - `data/photos/photos.csv` — ~4.66M photos of these posts with VK URLs (~2.7 GB); `data/photos/posts_status.csv`. Images are not downloaded; `scripts/scraping-vk/get_photos.py download --dest PATH` downloads them.
 
 Layout: `reference/`, `vk/`, `sites/{raw,info,people,documents}`, `orgs/`, `events/{final,topics,keywords,emotions,archive}`, `annotation/`, `photos/`, `logs/` — see `data/README.md`.
@@ -44,4 +44,4 @@ Layout: `reference/`, `vk/`, `sites/{raw,info,people,documents}`, `orgs/`, `even
 
 - LLM event filter: 91.8% accuracy, F1 93.8%, κ 0.82 on 427 hand-labelled posts.
 - LLM format classifier on 500 hand-labelled posts (`data/annotation/categories_manual.csv`, script `scripts/llm/evaluate_categories.py`): exact match 72.0%, micro F1 81.6%; format 1 (gifts for soldiers) F1 91.8%, format 2 (camouflage nets, trench candles) F1 90.9%.
-- Institution type rules: activity schools (music, sport, languages, etc.) are excluded from the final dataset.
+- Institution type rules: colleges and universities are kept as separate types (`колледж`, `вуз`); only activity schools (music, sport, languages, etc.), additional education and non-educational accounts are excluded from the final dataset.
