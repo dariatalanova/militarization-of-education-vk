@@ -22,33 +22,55 @@ data/
 |---|---|---|
 | `reference/` | `id_groups.csv` (VK ids of all scraped groups), `PopulationData.csv` (population of settlements). **Tracked in git** | — |
 | `vk/` | `groups_sites.csv` (website links of groups), `public_kind.csv` (hand labels: institution / association / teacher page / irrelevant), `cities_50k.csv`, `groups_info.jsonl`; `posts/` — raw posts (`posts*.jsonl`, loaded into PostgreSQL) | `scripts/scraping-vk/*` |
-| `sites/raw/` | raw output of website scraping: `gosweb_*`, `sveden_*`, `mskobr_*`, `tatar_*` | `scripts/scraping-sites/get_{gosweb,sveden,mskobr,tatar}.py` |
+| `sites/raw/` | raw output of website scraping: `gosweb_*`, `sveden_*`, `mskobr_*`, `tatar_*` (large ones gzipped: `*.jsonl.gz`) | `scripts/scraping-sites/get_{gosweb,sveden,mskobr,tatar}.py` |
 | `sites/info/` | institution info (type, INN, address…): `school_info.csv`, `kindergarten_info.csv` (gosweb), `sveden_`, `mskobr_`, `tatar_school_info.csv` | same |
 | `sites/people/` | staff lists with names, positions, courses. **Personal data: never publish** | same |
-| `sites/documents/` | `documents_raw.jsonl` (raw crawl) → `school_documents.csv` (one row per document link: `ids`, `doc_type`, `school_year`, `date`, `link_text`, `url`, …) and `school_documents_sites.csv` (one row per site) | `scripts/scraping-sites/get_documents.py` |
+| `sites/documents/` | `documents_raw.jsonl.gz` (raw crawl: one line per website visit with the pages crawled and every document link found, with its text, heading and itemprop) → `school_documents.csv.gz` (10.8M rows, one row per document link: `ids`, `doc_type`, `school_year`, `date`, `link_text`, `url`, …) and `school_documents_sites.csv` (one row per site); `document_type_examples.csv` (5 random links per document type) | `scripts/scraping-sites/get_documents.py` |
 | `orgs/` | `reference_publics.csv` (reference table of publics), `orgs_sites.csv`, `groups_orgs_merged.xlsx`, `dadata.csv` + `dadata_raw.jsonl`; final tables `institutions.csv`, `sites_data_summary.csv`, `director_dates.csv`, `director_years.csv` | `scripts/merging/*` |
-| `events/` | `topics/` — **the final dataset** (see below); `keywords/` — keyword-filtered posts; `archive/` — zip archives from Google Drive | `scripts/database/filtering_keywords.py`, `scripts/llm/llm.ipynb` |
+| `events/` | `final/` — **the final dataset** (see below); `topics/` — raw LLM output; `keywords/` — keyword-filtered posts; `emotions/` — children's emotions in posts of formats 1–2 (see below); `archive/` — zip archives from Google Drive | `scripts/database/filtering_keywords.py`, `scripts/llm/llm.ipynb`, `scripts/merging/build_final_events.py` |
 | `annotation/` | `events_manual.csv` (632 posts, event yes/no), `categories_manual.csv` (500 posts, event formats), `categories_llm_vs_manual.csv` (comparison) | hand labelling, `scripts/llm/evaluate_categories.py` |
 | `photos/` | photos of event posts (see below) | `scripts/scraping-vk/get_photos.py` |
 | `logs/` | `*_errors.log` | scrapers |
 
-## Final dataset: `events/topics/`
+## Final dataset: `events/final/`
 
-**The final event posts are `events/topics/llm_topics_1..18.csv`**: about 1.0M posts from about 52.9k publics, January 2022 to June 2026. Every post was classified by the LLM as a war-related event.
+**The final event posts are `events/final/events.csv.gz`** (931,447 posts, 312 MB) **with `events/final/publics.csv`** (one row per public). Built by `scripts/merging/build_final_events.py` from the raw LLM output in `topics/`:
+
+- only publics of type `школа`, `детсад`, `школа_детсад`, `объединение при школе`, `объединение при детсаде` are kept; colleges, universities, music and sports schools, other additional education and deleted pages (`другое`, `удалённая страница`: 76,319 posts) are dropped;
+- the duplicate post is removed;
+- `category_ids` is re-parsed from the model answer: digits inside the free text of format 8 are ignored ("Зарница 2.0", "Пост №1"), the explanation the model sometimes adds after the list is ignored; the order of the model answer is kept.
+
+`events.csv.gz`:
 
 | Column | Meaning |
 |---|---|
 | `id` | `<owner_id>_<post_id>`, unique post id |
 | `owner_id`, `post_id` | VK group id (negative) and post id |
-| `post_text`, `post_date` | post text and date |
-| `public_name`, `public_description`, `city_id`, `city_name` | public metadata |
-| `llm_response` | answer of the event filter (`ДА`) |
-| `llm_response_topic` | raw answer of the format classifier |
-| `category_ids` | event formats parsed from the answer (1–8, comma-separated; 8 = other) |
+| `post_date`, `post_text` | post date and text |
+| `category_ids` | event formats 1–8, comma-separated, in the order of the model answer (8 = other); empty for 556 unparsable answers |
+| `llm_response_topic` | raw answer of the format classifier (free text of format 8 in brackets) |
 
-Known quirks: one post appears in both `topics_1` and `topics_2`; 531 rows have an empty `category_ids`; about 350 rows got an extra id from digits in the free text of format 8 (for example "Зарница 2.0" → 2).
+`publics.csv` — all 52,875 publics that have event posts (join on `id` = `abs(owner_id)`):
+
+| Column | Meaning |
+|---|---|
+| `id`, `public_name`, `public_description` | VK public |
+| `city_id`, `city_name` | city of the public in VK |
+| `n_posts` | event posts in `topics/` |
+| `institution_type`, `type_source` | type from `orgs/institutions.csv` (`institutions`) or, for 151 publics missing there, by keywords in the name (`name`) |
+| `inn`, `site` | INN and website of the institution |
+| `region`, `region_source` | region from `orgs/reference_publics.csv` (`reference`, 29,035) or from the VK city when ≥95% of publics of that city with a known region share one (`city`, 19,193); unknown for 4,647 |
+| `kept` | the public's posts are in `events.csv.gz` |
+
+### Raw LLM output: `events/topics/`
+
+`llm_topics_1..18.csv`: about 1.0M posts from 52.9k publics, January 2022 to June 2026, every post classified by the LLM as a war-related event. Columns: `id`, `owner_id`, `post_id`, `post_text`, `post_date`, public metadata (`public_name`, `public_description`, `city_id`, `city_name`), `llm_response` (event filter, `ДА`), `llm_response_topic` (raw format answer), `category_ids` (formats parsed at classification time; contains the errors fixed in `final/`).
 
 The zip archives in `events/archive/` also contain `llm_filter_1..11.csv`, the intermediate event / not-event step. Every post marked `ДА` there is in `topics`.
+
+## Emotions: `events/emotions/`
+
+`emotions_categories_1_2.csv` — one row per post of formats 1 or 2 (525,800 posts): `id`, `emotions` (children's emotions in dictionary form, found in the post text), `emotions_unverified` (named by the model but not found in the text), `emotions_stoplist` (words removed as non-emotions: support, care, warmth…), `emotions_merged` (same, with forms of one root merged: гордиться, гордый → гордость), `llm_response_emotions` (raw model answer), `truncated`. Raw model output by batch: `parts/part_*.csv`. `emotions_summary.csv` — one row per merged emotion: `n_posts`, `variants` (merged forms with their counts) and links to 5 random example posts (`example_N_url`).
 
 ## Photos: `photos/`
 

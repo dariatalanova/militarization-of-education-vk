@@ -14,7 +14,7 @@ Which approach best retrieves relevant photos from posts by Russian educational 
 
 ## Data
 
-Photos of the final event posts: `data/photos/photos.csv` (one row per photo, links to the posts in `data/events/topics/`). See [`data/README.md`](../../data/README.md).
+Photos of the final event posts: `data/photos/photos.csv` (one row per photo, links to the posts in `data/events/final/events.csv.gz`; photos of posts not in the final dataset are skipped). See [`data/README.md`](../../data/README.md).
 
 ## Planned structure
 

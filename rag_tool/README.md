@@ -47,7 +47,7 @@ Answers to qualitative questions use only the retrieved posts, cite them, and re
 
 ## Data
 
-The final event dataset (`data/events/topics/llm_topics_*.csv`, 994k events from 51k accounts) built by the pipeline in [`scripts/`](../scripts), stored in PostgreSQL with pgvector. See [`data/README.md`](../data/README.md).
+The final event dataset (`data/events/final/events.csv.gz`, 931k events, and `publics.csv` with institution type and region) built by the pipeline in [`scripts/`](../scripts), stored in PostgreSQL with pgvector. See [`data/README.md`](../data/README.md).
 
 ## Planned structure
 

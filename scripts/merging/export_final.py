@@ -32,6 +32,10 @@ NOT_SCHOOL = re.compile(
     r'|центр\w* помощи|детск\w* дом\b(?!\W*школ)|техникум|колледж|управлени\w* образования|отдел\w* образования|\bРОО\b|\bЕДДС\b|\bЖКХ\b'
     r'|молод[её]жн\w* центр|ансамбл\w* танца|школа-студия|экономическ\w* школ|фриланс',
     re.IGNORECASE)
+# не школы даже с признаками школы в названии (№, СШ): ДШИ, хоровые школы, доп. образование, «высшие школы» вузов
+STRICT_NOT_SCHOOL = re.compile(r'школ\w* искусств|хоров\w* школ|\bМ[АБК]?УДО\b|высш\w* школ', re.IGNORECASE)
+# профессиональные образовательные учреждения: ГБПОУ, БПОУ, ГАПОУ, КГБ ПОУ (с учётом регистра)
+PROFESSIONAL = re.compile(r'(?<![А-ЯЁа-яё])[А-ЯЁ]{0,4}\s?П[АБК]?ОУ(?![а-яё])')
 # ОКВЭД общего и дошкольного образования (85.1x — ОКВЭД-2, 80.10/80.21 — старый ОКВЭД)
 GENERAL_OKVED = re.compile(r'^(?:85\.1[1-4]|80\.10|80\.21)')
 # детсад при ППМС-центре или ЦДО — всё равно детсад; частная школа часто с ОКВЭД доп. образования
@@ -102,7 +106,9 @@ def Institutions(orgs):
     general_okved = okved.str.match(GENERAL_OKVED)
     general_name = name.str.contains(GENERAL)
 
-    by_name = name.str.contains(NOT_SCHOOL) & ~(general_okved & general_name) & ~name.str.contains(KINDERGARTEN_NAME)
+    by_name = ((name.str.contains(NOT_SCHOOL) & ~(general_okved & general_name))
+               | name.str.contains(STRICT_NOT_SCHOOL) | name.str.contains(PROFESSIONAL)) \
+        & ~name.str.contains(KINDERGARTEN_NAME)
     # школа с ОКВЭД не общего образования (доп. образование, управление, соцзащита...) и без признаков школы в названиях
     by_okved = (ref['institution_type'] != 'kindergarten') & (okved != '') & ~general_okved \
         & ~general_name & ~org_name.str.contains(GENERAL) & ~name.str.contains(PRIVATE_SCHOOL)

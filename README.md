@@ -4,7 +4,7 @@ Detecting and exploring war-related events in Russian educational institutions t
 
 In December 2022, Russian law (270-FZ) required all state institutions — including schools, kindergartens, colleges and universities — to maintain official VK accounts. This made VK a valuable archive for social research, as educational institutions regularly report on their activities there.
 
-The project collected 102.8M posts from 67.7k accounts of educational institutions (January 2022 – June 2026) and identified about 1M reports of events related to the war in Ukraine held with pupils taking part. On top of this dataset, the thesis builds a retrieval-augmented tool for researchers and journalists ([`docs/thesis_proposal.pdf`](docs/thesis_proposal.pdf)).
+The project collected 102.8M posts from 67.7k accounts of educational institutions (January 2022 – June 2026) and identified 931k reports from 47.4k schools, kindergartens and their associations about events related to the war in Ukraine held with pupils taking part (`data/events/final/`). On top of this dataset, the thesis builds a retrieval-augmented tool for researchers and journalists ([`docs/thesis_proposal.pdf`](docs/thesis_proposal.pdf)).
 
 ## Repository structure
 
@@ -28,6 +28,8 @@ The project collected 102.8M posts from 67.7k accounts of educational institutio
 VK API → PostgreSQL → keyword filtering → deduplication → LLM: event filter → LLM: event format
                                                                                       ↓
                     institutions' websites → matching publics with organizations → account filtering
+                                                                                      ↓
+                                               final dataset: data/events/final/ (build_final_events.py)
 ```
 
 ### 1. VK scraping (`scripts/scraping-vk/`)
@@ -50,7 +52,10 @@ All group ids are in `data/reference/id_groups.csv`.
 ### 4. LLM classification (`scripts/llm/`)
 - `llm.ipynb` (Google Colab, Qwen2.5-Instruct)
   - event filter: keeps posts that report a specific event held by the institution, linked to the war, with pupils taking part (91.8% accuracy, F1 93.8% on 427 hand-labelled posts) → `llm_filter_*.csv`
-  - event format: assigns one or more of eight formats → `llm_topics_*.csv`, **the final dataset**
+  - event format: assigns one or more of eight formats → `llm_topics_*.csv` (cleaned into the final dataset by `build_final_events.py`, step 6)
+- `evaluate_categories.py` — compares the event formats with 500 hand-labelled posts (exact match 72.0%, micro F1 81.6%)
+- `emotions.ipynb` (Google Colab, Qwen2.5-32B-Instruct) — children's emotions in posts of formats 1–2 (gifts and letters to soldiers; camouflage nets, trench candles) → `data/events/emotions/parts/`
+- `parse_emotions.py` — parses the saved model answers into dictionary-form emotions, checks that each emotion occurs in the post, removes non-emotions (stop list) → `data/events/emotions/emotions_categories_1_2.csv`
 
 ### 5. Institutions' websites (`scripts/scraping-sites/`)
 Institution type, INN and staff from official websites:
@@ -58,14 +63,15 @@ Institution type, INN and staff from official websites:
 - `get_mskobr.py` — Moscow schools (mskobr.ru)
 - `get_tatar.py` — Tatarstan schools (edu.tatar.ru)
 - `get_sveden.py` — other sites, section «Сведения об образовательной организации» (`/sveden/`)
-- `get_documents.py` — catalogue of documents on school websites (links only): curriculum, academic calendar, timetables, menus, exams, methodological recommendations, etc., with document type and school year → `data/sites/documents/school_documents.csv`. Sites that do not open directly are retried through a Russian proxy (`PROXY_URL` in `.env`)
+- `get_documents.py` — catalogue of documents on school websites (links only): curriculum, academic calendar, timetables, menus, exams, methodological recommendations, etc., with document type and school year → `data/sites/documents/school_documents.csv.gz`. Sites that do not open directly are retried through a Russian proxy (`PROXY_URL` in `.env`)
 - `night_run.sh` — overnight run of `get_sveden.py`
 
 ### 6. Matching publics with organizations (`scripts/merging/`)
 - `build_reference.py` — reference table of publics: names, sites, INN
 - `merge_orgs.py` — merges VK groups with organizations
 - `get_orgs.py` — organization data from DaData by INN / name
-- `export_final.py` — final institutions table; used to drop accounts outside general education (music and sports schools etc.)
+- `export_final.py` — final institutions table; used to drop accounts outside general education (music and sports schools, colleges, universities etc.)
+- `build_final_events.py` — **the final dataset**: event posts from `llm_topics_*.csv` of schools, kindergartens and their associations only, with institution type and region, duplicates removed, event formats re-parsed → `data/events/final/`
 
 ## Requirements
 

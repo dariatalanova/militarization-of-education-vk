@@ -21,10 +21,10 @@ Master's thesis: a retrieval-augmented tool for researchers and journalists that
 
 `data/` is **not in git** (large files and personal data); only `data/README.md` and `data/reference/` are tracked. On a new machine the data must be copied separately. For photo search you need:
 
-- `data/events/topics/llm_topics_1..18.csv` — the final dataset, ~1.0M war-related event posts (~2 GB). Column `category_ids` = event formats 1–8.
+- `data/events/final/events.csv.gz` + `publics.csv` — **the final dataset**: 931k war-related event posts of schools, kindergartens and their associations (312 MB), and their publics with institution type and region (built by `scripts/merging/build_final_events.py` from the raw LLM output `data/events/topics/llm_topics_1..18.csv`). Column `category_ids` = event formats 1–8. Photos of dropped publics are still in `photos.csv`: filter by the post ids of `events.csv.gz`.
 - `data/photos/photos.csv` — ~4.66M photos of these posts with VK URLs (~2.7 GB); `data/photos/posts_status.csv`. Images are not downloaded; `scripts/scraping-vk/get_photos.py download --dest PATH` downloads them.
 
-Layout: `reference/`, `vk/`, `sites/{raw,info,people,documents}`, `orgs/`, `events/{topics,keywords,archive}`, `annotation/`, `photos/`, `logs/` — see `data/README.md`.
+Layout: `reference/`, `vk/`, `sites/{raw,info,people,documents}`, `orgs/`, `events/{final,topics,keywords,emotions,archive}`, `annotation/`, `photos/`, `logs/` — see `data/README.md`.
 
 ## Privacy rules (the repository is public)
 
