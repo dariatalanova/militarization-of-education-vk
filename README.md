@@ -43,6 +43,10 @@ VK API → PostgreSQL → keyword filtering → deduplication → LLM: event fil
 All group ids are in `data/reference/id_groups.csv`.
 
 ### 2. Database (`scripts/database/`)
+Connection parameters come from `.env` (`DB_*`); environment variables override it (e.g. `DB_HOST=localhost` behind an SSH tunnel).
+- `db.py` — shared connection (`Connect()`); `python scripts/database/db.py` checks the server: version, rights, pgvector, tables, memory settings
+- `load_final.py` — loads the final dataset into tables `events` (with `category_ids smallint[]`) and `event_publics` (institution type, region; `owner_id = -id` for joins) via COPY; `--replace` reloads
+- `load_embeddings.py` — `load`: CLIP photo embeddings (`embeddings.npy` + row-aligned `photos.csv`) into table `photos` (`halfvec`, binary COPY in resumable chunks; needs pgvector ≥ 0.7 on the server); `index`: B-tree on `event_id` and HNSW (cosine) index, built after loading
 - `insert_posts.py`, `insert_groups.py` — load posts and publics into PostgreSQL
 - `filtering_keywords.py` — selects posts with a war-related lexicon (Russian inflected forms) and joins public metadata
 

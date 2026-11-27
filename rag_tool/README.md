@@ -47,7 +47,7 @@ Answers to qualitative questions use only the retrieved posts, cite them, and re
 
 ## Data
 
-The final event dataset (`data/events/final/events.csv.gz`, 992k events, and `publics.csv` with institution type and region) built by the pipeline in [`scripts/`](../scripts), stored in PostgreSQL with pgvector. See [`data/README.md`](../data/README.md).
+The final event dataset (`data/events/final/events.csv.gz`, 992k events, and `publics.csv` with institution type and region) built by the pipeline in [`scripts/`](../scripts), loaded into PostgreSQL tables `events` and `event_publics` by `scripts/database/load_final.py`; photo embeddings go to table `photos` (`scripts/database/load_embeddings.py`). See [`data/README.md`](../data/README.md).
 
 ## Planned structure
 

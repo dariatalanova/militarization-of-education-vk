@@ -38,7 +38,7 @@ Layout: `reference/`, `vk/`, `sites/{raw,info,people,documents}`, `orgs/`, `even
 
 - Python 3.11, `requirements.txt`. GPU steps (LLM classification, CLIP and VLM) run on a GPU machine or Google Colab.
 - LLM used in the pipeline: Qwen2.5-32B-Instruct, 4-bit.
-- PostgreSQL with pgvector holds posts and (planned) embeddings; credentials in `.env` (`DB_*`).
+- PostgreSQL with pgvector (remote server; credentials in `.env`, `DB_*`): raw tables `posts`, `publics`; final dataset `events`, `event_publics` (`scripts/database/load_final.py`); photo embeddings `photos` (`halfvec`, HNSW; `scripts/database/load_embeddings.py`). Some networks block port 5432: use another network or an SSH tunnel.
 
 ## Key facts
 
