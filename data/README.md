@@ -15,6 +15,7 @@ data/
 ├── events/             war-related event posts (LLM output)
 ├── annotation/         hand labels and their comparison with the LLM
 ├── photos/             photos of event posts
+├── embeddings/         CLIP embeddings of photos
 └── logs/               error logs of the scrapers
 ```
 
@@ -30,6 +31,7 @@ data/
 | `events/` | `final/` — **the final dataset** (see below); `topics/` — raw LLM output; `keywords/` — keyword-filtered posts; `emotions/` — children's emotions in posts of formats 1–2 (see below); `archive/` — zip archives from Google Drive | `scripts/database/filtering_keywords.py`, `scripts/llm/llm.ipynb`, `scripts/merging/build_final_events.py` |
 | `annotation/` | `events_manual.csv` (632 posts, event yes/no), `categories_manual.csv` (500 posts, event formats), `categories_llm_vs_manual.csv` (comparison) | hand labelling, `scripts/llm/evaluate_categories.py` |
 | `photos/` | photos of event posts (see below) | `scripts/scraping-vk/get_photos.py` |
+| `embeddings/` | CLIP embeddings of photos (see below) | `rag_tool/photo_search/embed_photos.py` |
 | `logs/` | `*_errors.log` | scrapers |
 
 ## Final dataset: `events/final/`
@@ -82,4 +84,18 @@ The zip archives in `events/archive/` also contain `llm_filter_1..11.csv`, the i
 | `posts_status.csv` | one row per event post: `status` (`ok` / `not_found` = deleted), `n_photos` |
 | `images/<group id>/<post_id>_<photo_n>.jpg` | downloaded photos (optional, not downloaded at the moment) |
 
-About 4.66M photos from 928k posts. VK photo URLs may stop working over time.
+About 4.66M photos from 928k posts. VK photo URLs may stop working over time. Posts of the final dataset (`events/final/events.csv.gz`): 857,935 with photos, 4,332,864 photos; photos of other posts are skipped.
+
+## Photo embeddings: `embeddings/`
+
+One folder per run, e.g. `embeddings/metaclip2_h378_pilot3000/` (pilot: 3,000 photos, 375 posts per event format, one random photo per post), `metaclip2_h378_trial50k/` (50,000 photos sampled the same way), `metaclip2_h378_full/` (all photos of the final dataset; shards in `part_00/`…`part_11/`, one `manifest.csv` at the top). Model `facebook/metaclip-2-worldwide-huge-378`; images are downloaded into memory and not stored.
+
+| File | Contents |
+|---|---|
+| `manifest.csv` | photos to embed: `owner_id`, `post_id`, `photo_n`, `photo_id`, `url`, `url_604`, `category_ids` |
+| `emb_XXXXX.npy` | float16 array N × 1024, L2-normalized |
+| `ids_XXXXX.csv` | `photo_id` of each row of the matching `emb_XXXXX.npy` |
+| `failed.csv` | photos that could not be downloaded: `photo_id`, `error` |
+| `meta.json` | model name, dimension, normalization |
+| `merged/embeddings.npy` | all shards of a run in one float16 matrix N × 1024 (`rag_tool/photo_search/index/merge_shards.py`) |
+| `merged/photos.csv` | `row`, `photo_id`, `owner_id`, `post_id`, `photo_n`, `category_ids` for each row of `merged/embeddings.npy` |

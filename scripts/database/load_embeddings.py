@@ -1,7 +1,7 @@
 """Загрузка CLIP-эмбеддингов фотографий в PostgreSQL (pgvector, тип halfvec) и построение индексов.
 
     python scripts/database/load_embeddings.py load --emb merged/embeddings.npy --photos merged/photos.csv
-    python scripts/database/load_embeddings.py index --mem 8GB --workers 4
+    python scripts/database/load_embeddings.py index --mem 4GB --workers 4
 
 Строка i файла photos.csv соответствует строке i embeddings.npy. В photos.csv нужен photo_id и либо event_id,
 либо owner_id + post_id (event_id = owner_id_post_id, как id в events); photo_n, url, url_604 берутся, если есть.
@@ -9,6 +9,8 @@
 Загрузка идёт кусками через бинарный COPY, каждый кусок — отдельная транзакция: после обрыва повторный
 запуск `load` продолжает с уже загруженного числа строк. Индексы (HNSW по embedding, B-tree по event_id)
 строятся отдельной командой `index` после загрузки; на ~4.6M векторов это часы.
+На сервере 7,6 GB RAM без swap, поэтому --mem по умолчанию 4GB: граф HNSW (~10 GB) туда не поместится,
+pgvector не упадёт, а достроит индекс медленнее, с диска.
 """
 import argparse
 import sys
@@ -132,7 +134,7 @@ def Main():
     load.add_argument('--photos', required=True, help='photos.csv, строки в том же порядке')
     load.add_argument('--replace', action='store_true', help='очистить таблицу photos перед загрузкой')
     index = sub.add_parser('index', help='построить индексы после загрузки')
-    index.add_argument('--mem', default='8GB', help='maintenance_work_mem (не больше свободной RAM сервера)')
+    index.add_argument('--mem', default='4GB', help='maintenance_work_mem (не больше свободной RAM сервера)')
     index.add_argument('--workers', type=int, default=4, help='max_parallel_maintenance_workers')
     index.add_argument('--m', type=int, default=16)
     index.add_argument('--ef', type=int, default=64, help='ef_construction')
