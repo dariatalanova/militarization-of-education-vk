@@ -4,7 +4,7 @@ Detecting and exploring war-related events in Russian educational institutions t
 
 In December 2022, Russian law (270-FZ) required all state institutions — including schools, kindergartens, colleges and universities — to maintain official VK accounts. This made VK a valuable archive for social research, as educational institutions regularly report on their activities there.
 
-The project collected 102.8M posts from 67.7k accounts of educational institutions (January 2022 – June 2026) and identified 992k reports from 50.5k schools, kindergartens, colleges and universities about events related to the war in Ukraine held with pupils taking part (`data/events/final/`). On top of this dataset, the thesis builds a retrieval-augmented tool for researchers and journalists ([`docs/thesis_proposal.pdf`](docs/thesis_proposal.pdf)).
+The project collected 102.8M posts from 67.7k accounts of educational institutions (January 2022 – June 2026) and identified 992k reports from 50.5k schools, kindergartens, colleges and universities about events related to the war in Ukraine held with pupils taking part (`data/events/final/`). On top of this dataset, the thesis builds a retrieval-augmented tool for researchers and journalists ([`rag_tool/docs`](rag_tool/docs/thesis_proposal.pdf)).
 
 ## Repository structure
 
@@ -43,10 +43,12 @@ VK API → PostgreSQL → keyword filtering → deduplication → LLM: event fil
 All group ids are in `data/reference/id_groups.csv`.
 
 ### 2. Database (`scripts/database/`)
-Connection parameters come from `.env` (`DB_*`); environment variables override it (e.g. `DB_HOST=localhost` behind an SSH tunnel).
+Connection parameters come from `.env` (`DB_*`); environment variables override it (e.g. `DB_HOST=localhost` behind an SSH tunnel). The main role is accepted only through an SSH tunnel; from outside the server accepts only the read-only role `app_reader` over SSL (`APP_DB_*` in `.env`, `DB_SSLMODE=require`).
 - `db.py` — shared connection (`Connect()`); `python scripts/database/db.py` checks the server: version, rights, pgvector, tables, memory settings
-- `load_final.py` — loads the final dataset into tables `events` (with `category_ids smallint[]`) and `event_publics` (institution type, region; `owner_id = -id` for joins) via COPY; `--replace` reloads
+- `load_final.py` — loads the final dataset into tables `events` (with `category_ids smallint[]`) and `event_publics` (institution type, region; `owner_id = -id` for joins) via COPY; `--replace` reloads, `--publics-only` replaces only `event_publics` (e.g. after region fixes)
 - `load_embeddings.py` — `load`: CLIP photo embeddings (`embeddings.npy` + row-aligned `photos.csv`) into table `photos` (`halfvec`, binary COPY in resumable chunks; needs pgvector ≥ 0.7 on the server); `index`: B-tree on `event_id` and HNSW (cosine) index, built after loading
+- `load_photo_urls.py` — VK links of the photos (`url_604`, `url`, size) from `data/photos/photos.csv` into table `photo_urls` (one row per `photo_id` of `photos`; a separate table so that `photos` and its HNSW index are not rewritten)
+- `build_posts_meta.sql` — before dropping the raw table `posts` (102M posts, 90 GB; raw data archived on Google Drive): `posts_keywords` (full texts of posts matching the war lexicon of `filtering_keywords.py`, the LLM candidates), `posts_meta` (one row per post without text: date, text length, number of hashtags, keyword flag), `hashtags_monthly` (public × month × hashtag → posts), `posts_monthly` (public × month → all posts, keyword posts, events: the denominator for shares); runs on the server, ~1.5 h (102,831,244 posts; 2,364,571 keyword posts; 41.3M public × month × hashtag rows). `posts_meta_indexes.sql` — their indexes, built after `posts` was dropped (2026-11-29). Per-post hashtag lists and the texts of non-keyword posts are kept only in the raw archive
 - `insert_posts.py`, `insert_groups.py` — load posts and publics into PostgreSQL
 - `filtering_keywords.py` — selects posts with a war-related lexicon (Russian inflected forms) and joins public metadata
 
@@ -76,6 +78,9 @@ Institution type, INN and staff from official websites:
 - `get_orgs.py` — organization data from DaData by INN / name
 - `export_final.py` — final institutions table: type of each public (school, kindergarten, association, college, university, other = music and sports schools, additional education, non-educational)
 - `build_final_events.py` — **the final dataset**: event posts from `llm_topics_*.csv` of schools, kindergartens, their associations, colleges and universities (music and sports schools, other additional education and non-educational accounts dropped), with institution type and region, duplicates removed, event formats re-parsed → `data/events/final/`
+
+### 7. Procurement (`scripts/scraping-procurement/`)
+- `get_contracts.py` — public procurement contracts of schools by INN, 2022–2023, from the Clearspending API: `fetch` (resumable; shared rate limit of 1 request/s, the API answers 429 and stops responding when queried faster), `build` → `data/procurement/contracts_2022-2023.csv.gz` (one row per contract) and `products_2022-2023.csv.gz` (one row per item, with OKPD2 code)
 
 ## Requirements
 

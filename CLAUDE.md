@@ -4,11 +4,12 @@ Context for Claude Code sessions on this project. Read `README.md`, `data/README
 
 ## Project
 
-Master's thesis: a retrieval-augmented tool for researchers and journalists that answers questions about war propaganda in Russian educational institutions, based on the reports these institutions publish on VK (proposal: `docs/thesis_proposal.pdf`).
+Master's thesis: a retrieval-augmented tool for researchers and journalists that answers questions about war propaganda in Russian educational institutions, based on the reports these institutions publish on VK (proposal: `rag_tool/docs`).
 
-- `scripts/` — data pipeline (done): VK scraping → PostgreSQL → keyword filter → deduplication → LLM event filter and format classifier → matching publics with organizations via their websites.
+- `scripts/` — data pipeline (done): VK scraping → PostgreSQL → keyword filter → deduplication → LLM event filter and format classifier → matching publics with organizations via their websites; procurement contracts of schools by INN (`scripts/scraping-procurement/`).
 - `rag_tool/` — the thesis tool (planned). A router sends each question to SQL (Experiment 1), text retrieval (Experiment 2) or photo search (Experiment 3).
-- `rag_tool/photo_search/` — Experiment 3, also the Machine Learning course project (`docs/ml_project_proposal.pdf`): CLIP photo search with Russian queries, approaches A (baseline), B (LLM rewrites the query into English visual descriptions), C (B + VLM re-ranking). **Current focus.**
+- `rag_tool/app/` — Streamlit interface (photo search with A, B and C; the dashboard page is hidden for now), the base of the whole tool; runs locally via `rag_tool/app/run.sh`, Russian and English (strings in `rag_tool/app/i18n.py`). Also deployed to the public HF Space `daritalan/vk-schools` (CPU Upgrade with a 1 h sleep timer; `rag_tool/app/space/deploy.py`). Faces are blurred before a photo reaches the browser (`rag_tool/app/faces.py`); blurring misses some faces (~1%, see `rag_tool/app/README.md`); the user made the Space public on 2026-12-07, accepting this.
+- `rag_tool/photo_search/` — Experiment 3, also the Machine Learning course project (`rag_tool/docs`): CLIP photo search with Russian queries, approaches A (baseline), B (LLM rewrites the query into English visual descriptions), C (B + VLM re-ranking). **Current focus.**
 
 ## Working with the user
 
@@ -24,7 +25,7 @@ Master's thesis: a retrieval-augmented tool for researchers and journalists that
 - `data/events/final/events.csv.gz` + `publics.csv` — **the final dataset**: 992k war-related event posts of schools, kindergartens, their associations, colleges and universities (~340 MB; music/sports schools and other non-general accounts dropped), and their publics with institution type and region (built by `scripts/merging/build_final_events.py` from the raw LLM output `data/events/topics/llm_topics_1..18.csv`). Column `category_ids` = event formats 1–8. Photos of dropped publics are still in `photos.csv`: filter by the post ids of `events.csv.gz`.
 - `data/photos/photos.csv` — ~4.66M photos of these posts with VK URLs (~2.7 GB); `data/photos/posts_status.csv`. Images are not downloaded; `scripts/scraping-vk/get_photos.py download --dest PATH` downloads them.
 
-Layout: `reference/`, `vk/`, `sites/{raw,info,people,documents}`, `orgs/`, `events/{final,topics,keywords,emotions,archive}`, `annotation/`, `photos/`, `logs/` — see `data/README.md`.
+Layout: `reference/`, `vk/`, `sites/{raw,info,people,documents}`, `orgs/`, `events/{final,topics,keywords,emotions,archive}`, `annotation/`, `photos/`, `embeddings/`, `models/`, `procurement/`, `logs/` — see `data/README.md`.
 
 ## Privacy rules (the repository is public)
 
@@ -38,7 +39,7 @@ Layout: `reference/`, `vk/`, `sites/{raw,info,people,documents}`, `orgs/`, `even
 
 - Python 3.11, `requirements.txt`. GPU steps (LLM classification, CLIP and VLM) run on a GPU machine or Google Colab.
 - LLM used in the pipeline: Qwen2.5-32B-Instruct, 4-bit.
-- PostgreSQL with pgvector (remote server; credentials in `.env`, `DB_*`): raw tables `posts`, `publics`; final dataset `events`, `event_publics` (`scripts/database/load_final.py`); photo embeddings `photos` (`halfvec`, HNSW; `scripts/database/load_embeddings.py`). Some networks block port 5432: use another network or an SSH tunnel.
+- PostgreSQL with pgvector (remote server; credentials in `.env`, `DB_*`): raw table `publics` (raw `posts` with full texts was dropped on 2026-11-29; raw data archived on Google Drive); post metadata `posts_meta`, `posts_keywords` (full texts of the 2.36M posts with war lexicon), `hashtags_monthly`, `posts_monthly` (`scripts/database/build_posts_meta.sql`); final dataset `events`, `event_publics` (`scripts/database/load_final.py`); photo embeddings `photos` (`halfvec`, HNSW; `scripts/database/load_embeddings.py`); photo links `photo_urls` (`scripts/database/load_photo_urls.py`). Access (since 2026-11-30): the main role `DB_USER` connects only from the server itself, i.e. through an SSH tunnel (`DB_HOST=localhost`); from outside only the read-only role `app_reader` (`APP_DB_*`, SELECT on the interface tables) is allowed, and only over SSL (`DB_SSLMODE=require`).
 
 ## Key facts
 

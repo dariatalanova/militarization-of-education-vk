@@ -16,7 +16,9 @@ data/
 ├── annotation/         hand labels and their comparison with the LLM
 ├── photos/             photos of event posts
 ├── embeddings/         CLIP embeddings of photos
-└── logs/               error logs of the scrapers
+├── models/             local model weights (query encoder)
+├── procurement/        public procurement contracts of schools (Clearspending)
+└── logs/               error logs of the scrapers; benchmark logs
 ```
 
 | Folder | Contents | Produced by |
@@ -32,7 +34,11 @@ data/
 | `annotation/` | `events_manual.csv` (632 posts, event yes/no), `categories_manual.csv` (500 posts, event formats), `categories_llm_vs_manual.csv` (comparison) | hand labelling, `scripts/llm/evaluate_categories.py` |
 | `photos/` | photos of event posts (see below) | `scripts/scraping-vk/get_photos.py` |
 | `embeddings/` | CLIP embeddings of photos (see below) | `rag_tool/photo_search/embed_photos.py` |
+| `models/` | `metaclip2-h378-text/`: text part of MetaCLIP 2 in fp16 (`model.safetensors` 2.45 GB, `config.json`, tokenizer) for encoding search queries | `rag_tool/photo_search/search/text_encoder.py export` |
+| `procurement/` | contracts of schools by INN, 2022–2023 (see below) | `scripts/scraping-procurement/get_contracts.py` |
 | `logs/` | `*_errors.log` | scrapers |
+| `logs/` | `verify_benchmark_2026-12-01_ollama.log`, `verify_benchmark_2026-12-02_llamacpp.log`: speed and verdicts of approach C (Ollama; llama-server with 256/512 image tokens, F16/Q8_0 projector) | `rag_tool/photo_search/search/verify.py` |
+| `logs/` | `rewrite_benchmark_2026-12-01.log`: speed and descriptions of approach B per LLM and setting (lines `BENCH`, `BENCH_SUMMARY` from the Space logs) | `rag_tool/photo_search/search/rewrite_benchmark.py` |
 
 ## Final dataset: `events/final/`
 
@@ -63,7 +69,7 @@ data/
 | `n_posts` | event posts in `topics/` |
 | `institution_type`, `type_source` | type from `orgs/institutions.csv` (`institutions`), by keywords in the public name in the posts for publics missing there (`name`), or re-checked by name and description (`recheck`) |
 | `inn`, `site` | INN and website of the institution |
-| `region`, `region_source` | region from `orgs/reference_publics.csv` (`reference`) or from the VK city when ≥95% of publics of that city with a known region share one (`city`); known for 91.9% of kept publics (95.0% of posts) |
+| `region`, `region_source` | region, first available of: `orgs/reference_publics.csv` (`reference`); the region code in the INN, its first two digits (`inn`; agrees with `reference` for 99.9% of 28.5k publics); the VK city when ≥95% of publics of that city with a known region share one (`city`); a hand-checked list of Crimean VK cities (`crimea_city`; the reference has almost no Crimean publics). Known for 95.1% of kept publics (97.4% of posts); `--publics-only` rebuilds only this file |
 | `kept` | the public's posts are in `events.csv.gz` |
 
 ### Raw LLM output: `events/topics/`
@@ -99,3 +105,14 @@ One folder per run, e.g. `embeddings/metaclip2_h378_pilot3000/` (pilot: 3,000 ph
 | `meta.json` | model name, dimension, normalization |
 | `merged/embeddings.npy` | all shards of a run in one float16 matrix N × 1024 (`rag_tool/photo_search/index/merge_shards.py`) |
 | `merged/photos.csv` | `row`, `photo_id`, `owner_id`, `post_id`, `photo_n`, `category_ids` for each row of `merged/embeddings.npy` |
+
+## Procurement contracts: `procurement/`
+
+Contracts (44-FZ and 223-FZ) signed by schools in 2022–2023, from the API of Clearspending («Госзатраты», `openapi.clearspending.ru`), which republishes the Unified Procurement Information System (zakupki.gov.ru). Customers are the publics of the final dataset with type `школа` or `школа_детсад` and a known 10-digit INN (~24.4k INNs). Clearspending stops in mid-2024, and the EIS open FTP closed in January 2025, so later years are not covered. Small purchases (up to 600k RUB) are often not in the contract registry.
+
+| File | Contents |
+|---|---|
+| `contracts_raw_2022-2023.jsonl.gz` | one line per contract: `inn`, `contract` (API record without procedure stages, attachments, scans and supplier contact names) |
+| `status_2022-2023.csv` | one line per request of an INN: `status` (`ok`, `not_found` = no contracts in the period, `error`), `total`, `saved`, `pages`, `fetched_at`; the last line per INN counts |
+| `contracts_2022-2023.csv.gz` | one row per contract: `inn`, `public_ids` (`;`-separated VK ids), `institution_type`, `region`, `customer_name`, `reg_num`, `fz`, `sign_date`, `price`, `placing_way`, `stage`, first supplier (`supplier_inn`, `supplier_name`), first item (`product_main`, `okpd2_main`), `document_base`, `contract_url` |
+| `products_2022-2023.csv.gz` | one row per contract item: `inn`, `reg_num`, `sign_date`, `n`, `name`, `okpd2_code`, `okpd2_name`, `quantity`, `okei`, `price`, `sum` |

@@ -11,3 +11,4 @@ bitsandbytes
 scikit-learn
 tqdm
 dotenv
+opencv-python-headless

@@ -1,6 +1,6 @@
 # RAG tool
 
-Question answering over reports of Russian educational institutions on war-related events: a retrieval-augmented tool for researchers and journalists. This is the thesis project. Proposal: [`docs/thesis_proposal.pdf`](../docs/thesis_proposal.pdf).
+Question answering over reports of Russian educational institutions on war-related events: a retrieval-augmented tool for researchers and journalists. This is the thesis project. Proposal: [`docs`](docs/thesis_proposal.pdf).
 
 The tool answers three kinds of requests:
 
@@ -63,9 +63,9 @@ rag_tool/
 ├── answer.py           answer generation with citations and refusals
 ├── evaluate.py         metrics for Experiments 1–2 and answer generation
 ├── notebooks/          error analysis
-└── app/                interface and dashboard (timeline, map, charts by format and age; faces blurred)
+└── app/                interface: photo search, dashboard hidden for now (see app/README.md); faces are blurred
 ```
 
 ## Status
 
-Planned. Next: post embeddings and the test set of questions.
+Interface (`app/`): photo search with approaches A, B and C (C after B, by a button); approaches B and C work only in the Space (Ollama); the dashboard is hidden for now. Faces are blurred (`app/faces.py`). Next: post embeddings and the test set of questions.

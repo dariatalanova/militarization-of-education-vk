@@ -22,6 +22,8 @@ def Connect(**kwargs):
         dbname=os.environ['DB_NAME'],
         user=os.environ['DB_USER'],
         password=os.environ['DB_PASSWORD'],
+        # извне сервер пускает только роль на чтение и только по SSL (DB_SSLMODE=require)
+        sslmode=os.environ.get('DB_SSLMODE', 'prefer'),
         connect_timeout=15,
         keepalives=1,
         keepalives_idle=60,

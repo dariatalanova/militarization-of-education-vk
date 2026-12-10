@@ -6,6 +6,7 @@
 
     python scripts/database/load_final.py              # таблицы должны быть пустыми
     python scripts/database/load_final.py --replace    # очистить и загрузить заново
+    python scripts/database/load_final.py --publics-only   # заново только event_publics (например, после правки регионов)
 """
 import argparse
 import sys
@@ -85,10 +86,17 @@ def Main():
     parser.add_argument('--events', default=FINAL / 'events.csv.gz')
     parser.add_argument('--publics', default=FINAL / 'publics.csv')
     parser.add_argument('--replace', action='store_true', help='очистить таблицы перед загрузкой')
+    parser.add_argument('--publics-only', action='store_true', help='заменить только event_publics, посты не трогать')
     args = parser.parse_args()
 
     with Connect() as conn:
         conn.execute(TABLES)
+        if args.publics_only:
+            # одной транзакцией: интерфейс до COMMIT видит старую таблицу
+            conn.execute('TRUNCATE event_publics')
+            CopyFrames(conn, 'event_publics', PUBLIC_COLUMNS, [pd.read_csv(args.publics, dtype=str)])
+            conn.execute('ANALYZE event_publics')
+            return
         for table in ('events', 'event_publics'):
             if args.replace:
                 conn.execute(f'TRUNCATE {table}')
