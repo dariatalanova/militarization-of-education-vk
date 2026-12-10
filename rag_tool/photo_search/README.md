@@ -1,23 +1,23 @@
 # Photo search
 
-Search with Russian queries over photos that Russian schools, kindergartens, colleges and universities post on VK about military-patriotic events. This is the Machine Learning course project and Experiment 3 of the thesis ([RAG tool](../README.md)). Proposal: [`ml_project_proposal.pdf`](../docs/ml_project_proposal.pdf).
+Search in Russian or English over photos that Russian schools, kindergartens, colleges and universities post on VK about military-patriotic events. This is the Machine Learning course project and Experiment 3 of the thesis ([RAG tool](../README.md)). Proposal: [`ml_project_proposal.pdf`](../docs/ml_project_proposal.pdf).
 
 **Try it:** [huggingface.co/spaces/daritalan/vk-schools](https://huggingface.co/spaces/daritalan/vk-schools) (the Space sleeps after 1 h without visitors; the first visit after that waits for it to start).
 
 ## Research question
 
-Which approach best retrieves relevant photos from posts by Russian educational institutions about military-patriotic events, given queries in Russian?
+Which approach best retrieves relevant photos from posts by Russian educational institutions about military-patriotic events, given queries in Russian or English?
 
 | Approach | What happens |
 |---|---|
-| A. Baseline | The Russian query goes to a multilingual CLIP as is; the closest photos are returned |
-| B. Visual description | An LLM rewrites the query into visual descriptions (3 in Russian, 3 in English); their CLIP vectors are averaged into one query vector |
+| A. Baseline | The query goes to a multilingual CLIP as is; the closest photos are returned |
+| B. Visual description | An LLM rewrites the query into visual descriptions (3 in Russian, 3 in English, whatever the query language); their CLIP vectors are averaged into one query vector |
 | C. Description + verification | As in B, then a vision-language model checks the top candidates (yes/no) and re-ranks them |
 
 ## Data and models
 
 - **Photos:** ~4.3M photos from 858k war-related event posts (2022–2026), embedded once and stored in PostgreSQL + pgvector (HNSW index), with filters by period, region, institution type and event format.
-- **CLIP:** MetaCLIP 2 worldwide ViT-H/14, 378 px (`facebook/metaclip-2-worldwide-huge-378`), trained on captions in 300+ languages, so it takes Russian queries directly.
+- **CLIP:** MetaCLIP 2 worldwide ViT-H/14, 378 px (`facebook/metaclip-2-worldwide-huge-378`), trained on captions in 300+ languages, so it takes Russian and English queries directly.
 - **B, query rewriting:** Qwen3-VL-4B in Ollama. A small glossary turns local symbols (St George ribbon, Hero's Desk, letter Z, trench candles, Yunarmiya…) into how they look; only the entries for words in the query are sent.
 - **C, verification:** the same Qwen3-VL-4B in llama.cpp. The score is P("yes") from the first-token logprobs; about 6 s per photo on CPU.
 
