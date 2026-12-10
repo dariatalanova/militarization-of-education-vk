@@ -1,6 +1,12 @@
 # Photo search
 
-Search in Russian or English over photos that Russian schools, kindergartens, colleges and universities post on VK about military-patriotic events. This is the Machine Learning course project and Experiment 3 of the thesis ([RAG tool](../README.md)). Proposal: [`ml_project_proposal.pdf`](../docs/ml_project_proposal.pdf).
+Search in Russian or English over photos that Russian schools, kindergartens, colleges and universities post on VK about military-patriotic events. This is the Machine Learning course project and Experiment 3 of the thesis ([RAG tool](../README.md)).
+
+Documents:
+
+- [Proposal](../docs/ml_project_proposal.pdf)
+- [Report](../docs/report_photo_search.pdf)
+- [Evaluation](../docs/evaluation_photo_search.csv): manual relevance scores (0–2) of approaches A and B for 25 queries in Russian and English
 
 **Try it:** [huggingface.co/spaces/daritalan/vk-schools](https://huggingface.co/spaces/daritalan/vk-schools) (the Space sleeps after 1 h without visitors; the first visit after that waits for it to start).
 
@@ -38,12 +44,3 @@ photo_search/
     ├── similarity_profile.py similarity by rank: basis of the cutoff for "no results"
     └── rewrite_benchmark.py  speed of B for several LLMs and settings
 ```
-
-## Run
-
-```bash
-.venv/bin/python rag_tool/photo_search/search/search.py "окопные свечи" -k 10 --region "Свердловская область" --type школа
-```
-
-The interface (Streamlit, A/B/C, faces blurred) is in [`../app`](../app/README.md). Photos come from VK and show children, so they are never stored in the repository.
-
