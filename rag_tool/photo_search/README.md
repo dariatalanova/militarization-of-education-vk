@@ -2,6 +2,8 @@
 
 Search with Russian queries over photos that Russian schools, kindergartens, colleges and universities post on VK about military-patriotic events. This is the Machine Learning course project and Experiment 3 of the thesis ([RAG tool](../README.md)). Proposal: [`ml_project_proposal.pdf`](../docs/ml_project_proposal.pdf).
 
+**Try it:** [huggingface.co/spaces/daritalan/vk-schools](https://huggingface.co/spaces/daritalan/vk-schools) (the Space sleeps after 1 h without visitors; the first visit after that waits for it to start).
+
 ## Research question
 
 Which approach best retrieves relevant photos from posts by Russian educational institutions about military-patriotic events, given queries in Russian?
@@ -45,7 +47,3 @@ photo_search/
 
 The interface (Streamlit, A/B/C, faces blurred) is in [`../app`](../app/README.md). Photos come from VK and show children, so they are never stored in the repository.
 
-## Status
-
-- Done: embeddings of all photos, pgvector search with filters, approaches A, B and C, interface.
-- Next: evaluation. Hand-labelled relevance of the top 20 of each approach on test queries of two groups (generic scenes, culture-specific symbols), precision@20, time per query, error analysis.
