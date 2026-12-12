@@ -47,25 +47,25 @@ Answers to qualitative questions use only the retrieved posts, cite them, and re
 
 ## Data
 
-The final event dataset (`data/events/final/events.csv.gz`, 992k events, and `publics.csv` with institution type and region) built by the pipeline in [`scripts/`](../scripts), loaded into PostgreSQL tables `events` and `event_publics` by `scripts/database/load_final.py`; photo embeddings go to table `photos` (`scripts/database/load_embeddings.py`). See [`data/README.md`](../data/README.md).
+The final event dataset (`data/events/final/events.csv.gz`, 992k events, and `publics.csv` with institution type and region) built by the pipeline in [`scripts/`](../scripts), loaded into PostgreSQL tables `events` and `event_publics` by `scripts/database/load_final.py`; photo embeddings go to table `photos` (`scripts/database/load_embeddings.py`), post text embeddings to `post_embeddings` (`scripts/database/load_post_embeddings.py`). See [`data/README.md`](../data/README.md).
 
-## Planned structure
+## Structure (parts not yet written are marked *planned*)
 
 ```
 rag_tool/
 ├── README.md
-├── embed_posts.py      text embeddings of the posts (multilingual model) → pgvector
-├── questions/          test set: quantitative, qualitative and unanswerable questions with reference answers
-├── router.py           strategies (SQL, text search, photo search) and filters
-├── sql/                Experiment 1: LLM-written SQL, templates with fallback
-├── retrieval/          Experiment 2: baseline, HyDE, candidate verification
+├── docs/               proposals, photo search report and evaluation
+├── questions/          planned: test set: quantitative, qualitative and unanswerable questions with reference answers
+├── router.py           planned: strategies (SQL, text search, photo search) and filters
+├── sql/                planned: Experiment 1: LLM-written SQL, templates with fallback
+├── text_search/        Experiment 2: post embeddings (bge-m3), baseline retrieval; HyDE and verification planned (see text_search/README.md)
 ├── photo_search/       Experiment 3: CLIP photo search (ML course project)
-├── answer.py           answer generation with citations and refusals
-├── evaluate.py         metrics for Experiments 1–2 and answer generation
-├── notebooks/          error analysis
+├── answer.py           planned: answer generation with citations and refusals
+├── evaluate.py         planned: metrics for Experiments 1–2 and answer generation
+├── notebooks/          planned: error analysis
 └── app/                interface: photo search, dashboard hidden for now (see app/README.md); faces are blurred
 ```
 
 ## Status
 
-Interface (`app/`): photo search with approaches A, B and C (C after B, by a button); approaches B and C work only in the Space (Ollama); the dashboard is hidden for now. Faces are blurred (`app/faces.py`). Next: post embeddings and the test set of questions.
+Interface (`app/`): photo search with approaches A, B and C (C after B, by a button); approaches B and C work only in the Space (Ollama); the dashboard is hidden for now. Faces are blurred (`app/faces.py`). Text search (`text_search/`): post embedding pipeline and baseline retrieval written and tested on 300 posts; next: the full run on Hábrók and loading into `post_embeddings`, then the test set of questions.

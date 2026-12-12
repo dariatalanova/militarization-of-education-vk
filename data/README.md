@@ -15,7 +15,7 @@ data/
 ├── events/             war-related event posts (LLM output)
 ├── annotation/         hand labels and their comparison with the LLM
 ├── photos/             photos of event posts
-├── embeddings/         CLIP embeddings of photos
+├── embeddings/         CLIP embeddings of photos; bge-m3 embeddings of post texts
 ├── models/             local model weights (query encoder)
 ├── procurement/        public procurement contracts of schools (Clearspending)
 └── logs/               error logs of the scrapers; benchmark logs
@@ -34,6 +34,7 @@ data/
 | `annotation/` | `events_manual.csv` (632 posts, event yes/no), `categories_manual.csv` (500 posts, event formats), `categories_llm_vs_manual.csv` (comparison) | hand labelling, `scripts/llm/evaluate_categories.py` |
 | `photos/` | photos of event posts (see below) | `scripts/scraping-vk/get_photos.py` |
 | `embeddings/` | CLIP embeddings of photos (see below) | `rag_tool/photo_search/embed_photos.py` |
+| `embeddings/bge_m3_posts/` | bge-m3 embeddings of post texts (see below) | `rag_tool/text_search/embed_posts.py` |
 | `models/` | `metaclip2-h378-text/`: text part of MetaCLIP 2 in fp16 (`model.safetensors` 2.45 GB, `config.json`, tokenizer) for encoding search queries | `rag_tool/photo_search/search/text_encoder.py export` |
 | `procurement/` | contracts of schools by INN, 2022–2023 (see below) | `scripts/scraping-procurement/get_contracts.py` |
 | `logs/` | `*_errors.log` | scrapers |
@@ -105,6 +106,18 @@ One folder per run, e.g. `embeddings/metaclip2_h378_pilot3000/` (pilot: 3,000 ph
 | `meta.json` | model name, dimension, normalization |
 | `merged/embeddings.npy` | all shards of a run in one float16 matrix N × 1024 (`rag_tool/photo_search/index/merge_shards.py`) |
 | `merged/photos.csv` | `row`, `photo_id`, `owner_id`, `post_id`, `photo_n`, `category_ids` for each row of `merged/embeddings.npy` |
+
+## Post text embeddings: `embeddings/bge_m3_posts/`
+
+Dense `BAAI/bge-m3` vectors of the texts of all posts in `events/final/events.csv.gz` (one vector per post, no chunking; longer than 2,048 tokens truncated). Computed on Hábrók; only `merged/` needs to be copied here.
+
+| File | Contents |
+|---|---|
+| `emb_XXXXX.npy` | float16 array N × 1024, L2-normalized; shards of 10,000 posts, posts sorted by text length (longest first) |
+| `ids_XXXXX.csv` | `event_id` (= `id` in `events`) of each row of the matching `emb_XXXXX.npy` |
+| `meta.json` | model, dimension, pooling, max tokens, number of posts, number truncated |
+| `merged/embeddings.npy` | all shards in one float16 matrix N × 1024 (`embed_posts.py merge`); loaded into table `post_embeddings` by `scripts/database/load_post_embeddings.py` |
+| `merged/ids.csv` | `row`, `event_id` for each row of `merged/embeddings.npy` |
 
 ## Procurement contracts: `procurement/`
 
