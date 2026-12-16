@@ -15,6 +15,7 @@ data/
 ├── events/             war-related event posts (LLM output)
 ├── annotation/         hand labels and their comparison with the LLM
 ├── photos/             photos of event posts
+├── letters/            transcribed letters to soldiers from photos (pilot)
 ├── embeddings/         CLIP embeddings of photos; bge-m3 embeddings of post texts
 ├── models/             local model weights (query encoder)
 ├── procurement/        public procurement contracts of schools (Clearspending)
@@ -33,6 +34,7 @@ data/
 | `events/` | `final/` — **the final dataset** (see below); `topics/` — raw LLM output; `keywords/` — keyword-filtered posts; `emotions/` — children's emotions in posts of formats 1–2 (see below); `archive/` — zip archives from Google Drive | `scripts/database/filtering_keywords.py`, `scripts/llm/llm.ipynb`, `scripts/merging/build_final_events.py` |
 | `annotation/` | `events_manual.csv` (632 posts, event yes/no), `categories_manual.csv` (500 posts, event formats), `categories_llm_vs_manual.csv` (comparison) | hand labelling, `scripts/llm/evaluate_categories.py` |
 | `photos/` | photos of event posts (see below) | `scripts/scraping-vk/get_photos.py` |
+| `letters/pilot/` | pilot of transcribing letters to soldiers (see below) | `rag_tool/letters/*` |
 | `embeddings/` | CLIP embeddings of photos (see below) | `rag_tool/photo_search/embed_photos.py` |
 | `embeddings/bge_m3_posts/` | bge-m3 embeddings of post texts (see below) | `rag_tool/text_search/embed_posts.py` |
 | `models/` | `metaclip2-h378-text/`: text part of MetaCLIP 2 in fp16 (`model.safetensors` 2.45 GB, `config.json`, tokenizer) for encoding search queries | `rag_tool/photo_search/search/text_encoder.py export` |
@@ -118,6 +120,19 @@ Dense `BAAI/bge-m3` vectors of the texts of all posts in `events/final/events.cs
 | `meta.json` | model, dimension, pooling, max tokens, number of posts, number truncated |
 | `merged/embeddings.npy` | all shards in one float16 matrix N × 1024 (`embed_posts.py merge`); loaded into table `post_embeddings` by `scripts/database/load_post_embeddings.py` |
 | `merged/ids.csv` | `row`, `event_id` for each row of `merged/embeddings.npy` |
+
+## Letters to soldiers: `letters/pilot/`
+
+Pilot of transcribing letters and postcards to soldiers from photos ([`rag_tool/letters/`](../rag_tool/letters/README.md)). Computed on Hábrók; copy the folder here for labelling. Transcripts contain children's names: never publish.
+
+| File | Contents |
+|---|---|
+| `sample.csv` | 300 photos, one random photo from each of 300 random posts about letters: `n`, `photo_id`, `event_id`, `owner_id`, `post_id`, `photo_n`, `url`, `url_604` |
+| `sample_stats.json` | number of posts about letters, of their photos, the regex and the seed |
+| `clip_scores.csv` | `photo_id`, `clip_letter`, `clip_other`, `clip_score` (MetaCLIP 2) |
+| `transcripts_TAG.jsonl` | one VLM answer per photo: `type`, `readable`, `text`, `raw`, `tokens`, `seconds` (`TAG` = model, e.g. `qwen3vl8b`) |
+| `review_TAG.html` | page for hand labelling (`review.py`) |
+| `labels_TAG.csv` | hand labels: `letter`, `readable`, `quality` (0/1/2), `note` |
 
 ## Procurement contracts: `procurement/`
 
