@@ -3,7 +3,7 @@
 # Перед первым запуском (на узле входа, где есть интернет) скачать VLM в кэш (~17 GB); MetaCLIP 2 там уже есть:
 #   HF_HOME=/scratch/$USER/hf_cache python -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen3-VL-8B-Instruct')"
 # Нужны transformers >= 4.57 (Qwen3-VL). Запуск (из корня репозитория): sbatch rag_tool/letters/slurm/pilot.sh
-# Каждый шаг пропускает готовое: после обрыва запустить так же ещё раз. Другая модель: MODEL=... TAG=... sbatch ...
+# Каждый шаг пропускает готовое: после обрыва запустить так же ещё раз. Другая модель: sbatch --export=ALL,MODEL=...,TAG=... ...
 #SBATCH --job-name=letters_pilot
 #SBATCH --partition=gpushort
 #SBATCH --gpus-per-node=1

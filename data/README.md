@@ -34,7 +34,7 @@ data/
 | `events/` | `final/` — **the final dataset** (see below); `topics/` — raw LLM output; `keywords/` — keyword-filtered posts; `emotions/` — children's emotions in posts of formats 1–2 (see below); `archive/` — zip archives from Google Drive | `scripts/database/filtering_keywords.py`, `scripts/llm/llm.ipynb`, `scripts/merging/build_final_events.py` |
 | `annotation/` | `events_manual.csv` (632 posts, event yes/no), `categories_manual.csv` (500 posts, event formats), `categories_llm_vs_manual.csv` (comparison) | hand labelling, `scripts/llm/evaluate_categories.py` |
 | `photos/` | photos of event posts (see below) | `scripts/scraping-vk/get_photos.py` |
-| `letters/pilot/` | pilot of transcribing letters to soldiers (see below) | `rag_tool/letters/*` |
+| `letters/` | `pilot/`, `pilot_clip/`, `top_1k/` — pilots of transcribing letters to soldiers; `clip/` — CLIP "letter" scores of all photos of posts about letters (see below) | `rag_tool/letters/*` |
 | `embeddings/` | CLIP embeddings of photos (see below) | `rag_tool/photo_search/embed_photos.py` |
 | `embeddings/bge_m3_posts/` | bge-m3 embeddings of post texts (see below) | `rag_tool/text_search/embed_posts.py` |
 | `models/` | `metaclip2-h378-text/`: text part of MetaCLIP 2 in fp16 (`model.safetensors` 2.45 GB, `config.json`, tokenizer) for encoding search queries | `rag_tool/photo_search/search/text_encoder.py export` |
@@ -121,7 +121,7 @@ Dense `BAAI/bge-m3` vectors of the texts of all posts in `events/final/events.cs
 | `merged/embeddings.npy` | all shards in one float16 matrix N × 1024 (`embed_posts.py merge`); loaded into table `post_embeddings` by `scripts/database/load_post_embeddings.py` |
 | `merged/ids.csv` | `row`, `event_id` for each row of `merged/embeddings.npy` |
 
-## Letters to soldiers: `letters/pilot/`
+## Letters to soldiers: `letters/`
 
 Pilot of transcribing letters and postcards to soldiers from photos ([`rag_tool/letters/`](../rag_tool/letters/README.md)). Computed on Hábrók; copy the folder here for labelling. Transcripts contain children's names: never publish.
 
@@ -130,9 +130,19 @@ Pilot of transcribing letters and postcards to soldiers from photos ([`rag_tool/
 | `sample.csv` | 300 photos, one random photo from each of 300 random posts about letters: `n`, `photo_id`, `event_id`, `owner_id`, `post_id`, `photo_n`, `url`, `url_604` |
 | `sample_stats.json` | number of posts about letters, of their photos, the regex and the seed |
 | `clip_scores.csv` | `photo_id`, `clip_letter`, `clip_other`, `clip_score` (MetaCLIP 2) |
-| `transcripts_TAG.jsonl` | one VLM answer per photo: `type`, `readable`, `text`, `raw`, `tokens`, `seconds` (`TAG` = model, e.g. `qwen3vl8b`) |
+| `transcripts_TAG.jsonl` | one VLM answer per photo: `type`, `author` (child / adult / soldier / unknown; absent in runs before 2026-12-16), `readable`, `text`, `raw`, `tokens`, `seconds` (`TAG` = model, e.g. `qwen3vl8b`) |
 | `review_TAG.html` | page for hand labelling (`review.py`) |
 | `labels_TAG.csv` | hand labels: `letter`, `readable`, `quality` (0/1/2), `note` |
+| `letters_TAG.csv` | transcripts without the repetitions of a looping VLM (`clean.py`), one row per photo: `photo_id`, `event_id`, `owner_id`, `post_id`, `type`, `author`, `readable`, `hit_limit`, `tokens`, `loops` (repeats collapsed), `dropped_letters` (near-copies of a letter dropped), `cleaned`, `words_raw`, `words`, `repeated_raw`, `repeated` (share of repeated 6-grams before and after), `n_letters`, `text` |
+| `emotions_TAG.csv` | emotions the letter's author names about themselves (`emotions.py`; same columns as `events/emotions/emotions_categories_1_2.csv`): `photo_id`, `event_id`, `author`, `words`, `emotions`, `emotions_unverified`, `emotions_stoplist`, `emotions_merged`, `llm_response_emotions`, `truncated` |
+| `emotions_summary_TAG.csv` | children's letters only (adults, soldiers and unknown authors left out); one row per merged emotion, like `events/emotions/emotions_summary.csv` (`emotions.py`): `emotion`, `n_letters`, `n_posts`, `share_letters` (of children's letters with ≥ 5 words), `variants` (merged forms with their counts), `example_1_url`…`example_5_url` (VK links to the photos of random letters with this emotion, one per post), `example_1_text`…`example_5_text` (their cleaned transcriptions) |
+| `verified_TAG.csv` | fragments checked by two readings (`verify.py`), one row per photo: `photo_id`, `event_id`, `type`, `author`, `readable`, `greetings` (lines starting with a greeting in the whole reading), `pile` (pile of letters: fragments dropped), `words_full`, `words_halves`, `words` (checked), `n_fragments`, `fragments` (one per line), and after `emotions.py --source verified` `genre` (`письмо` / `сочинение` / `другое`, LLM), `llm_response_genre` and the emotion columns of `emotions_TAG.csv` (`emotions` … `truncated`; letters only, empty below 5 checked words); the readings themselves are `transcripts_TAG_{full,top,bottom}.jsonl`. That run also writes `emotions_summary_verified_TAG.csv` and `soldier_letters_verified_TAG.csv` |
+| `soldier_letters_TAG.csv` | soldiers' replies, one row per photo (`emotions.py`): `post_url`, `photo_url`, `emotions` (merged), `text` |
+| `letters_texts_TAG.csv` | every letter with text (`genre` = letter, VLM type letter or postcard; `emotions.py`): `text`, `photo_url` |
+
+`letters/pilot_clip/` has the same files for the pilot above the CLIP threshold: 60 photos, one from each of 60 random posts with a photo scoring ≥ 0.076 (`sample.py --clip`); `sample_stats.json` there has the source, threshold and number of photos above it (9,553). `letters/top_1k/` has the same files for the 1,000 photos with the highest CLIP score (`sample.py --clip --top`, scores 0.102–0.161, 861 posts); transcripts made with a repetition penalty are tagged `_rp105`. `letters/top_500/` — the first 500 of them, read in fragments by Qwen3-VL-32B (tag `qwen3vl32b_frag`). Its `verified_qwen3vl32b_frag.csv` also has `clip_pile` (CLIP pile score, > -0.01 = pile of letters). `letters/rest/` — the other photos scoring ≥ 0.076 without `top_500` and without CLIP piles (`sample.py --top --n 0 --exclude --drop-piles --parts 4`): `piles.csv` (5,251 dropped photos with `clip_pile`), `sample_stats.json`, and `part1`…`part4` (3,802 photos in all, every 4th row by score) with `sample.csv`, `clip_scores.csv` (+ `clip_pile`) and the same 32B fragment files as `top_500`. `letters/all/` — `top_500` without CLIP piles (296 photos) merged with `rest` part1–4, photos reposted in two posts kept once (4,084 photos, 3,086 posts): `verified_qwen3vl32b_frag.csv` (first column `sample` = top_500 / part1…part4, with the emotion columns), `emotions_summary_verified_qwen3vl32b_frag.csv`, `soldier_letters_verified_qwen3vl32b_frag.csv`, and `letters_texts_verified_qwen3vl32b_frag.csv` — every text with `genre` = letter (essays and retellings dropped) and VLM type letter or postcard: `text` (checked fragments, one per line), `photo_url`. `before_genre/` keeps these files from before the genre filter (emotions of all texts, `letters_texts.csv` with 3,795 rows).
+
+`letters/clip/` (`clip_filter.py`): `clip_scores.csv.gz` — all 945,385 scored photos of posts about letters (`photo_id`, `event_id`, `owner_id`, `post_id`, `photo_n`, `url`, `url_604`, `clip_letter`, `clip_other`, `clip_score`), sorted by score; `clip_stats.json` — counts, quantiles and the CLIP descriptions; `preview.html` — photos per score band (faces not blurred: local only).
 
 ## Procurement contracts: `procurement/`
 

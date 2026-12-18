@@ -27,7 +27,9 @@ def main():
     labels = labels[labels.letter.isin(['yes', 'no'])]
     with open(path(f'transcripts_{args.tag}.jsonl')) as f:
         vlm = pd.DataFrame([r for r in map(json.loads, f) if r.get('error') is None])
-    df = labels.merge(vlm[['photo_id', 'type', 'readable', 'text', 'seconds', 'hit_limit']].rename(
+    if 'author' not in vlm:   # старые расшифровки без поля AUTHOR
+        vlm['author'] = None
+    df = labels.merge(vlm[['photo_id', 'type', 'author', 'readable', 'text', 'seconds', 'hit_limit']].rename(
         columns={'readable': 'vlm_readable'}), on='photo_id')
     if os.path.exists(path('clip_scores.csv')):
         df = df.merge(pd.read_csv(path('clip_scores.csv'))[['photo_id', 'clip_score']], on='photo_id', how='left')
@@ -49,6 +51,10 @@ def main():
         kept = df.clip_score >= threshold
         print(f'CLIP: порог {threshold:.3f} сохраняет {Pct((kept & letter).sum(), letter.sum())} писем '
               f'и оставляет {Pct(kept.sum(), len(df))} фото -> ~{kept.mean() * stats["photos"]:,.0f} фото на VLM')
+
+    if df.author.notna().any():
+        authors = df.loc[found, 'author'].value_counts()
+        print('Автор по мнению VLM (среди «письмо/открытка»): ' + ', '.join(f'{k} {v}' for k, v in authors.items()))
 
     readable = df.loc[letter, 'readable'].value_counts()
     print('\nМожно прочитать (по твоей оценке), среди писем:',
