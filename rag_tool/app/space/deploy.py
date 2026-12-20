@@ -41,7 +41,7 @@ FILES = {
                  'models/face_detection_yunet_2023mar.onnx']},
     **{f'rag_tool/photo_search/search/{n}': ROOT / 'rag_tool/photo_search/search' / n
        for n in ['search.py', 'text_encoder.py', 'rewrite.py', 'rewrite_benchmark.py', 'verify.py', 'similarity_profile.py']},
-    'scripts/database/db.py': ROOT / 'scripts/database/db.py',
+    'database/db.py': ROOT / 'database/db.py',
 }
 
 

@@ -10,7 +10,7 @@ from pgvector.psycopg import register_vector
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'rag_tool' / 'photo_search' / 'search'))
-sys.path.insert(0, str(ROOT / 'scripts' / 'database'))
+sys.path.insert(0, str(ROOT / 'database'))
 from db import Connect  # noqa: E402
 from search import Filters  # noqa: E402
 from i18n import FORMAT_CODES, FORMATS, LANGS, Lang, RegionName, ShownType, T, TypeCodes, TypeName  # noqa: E402

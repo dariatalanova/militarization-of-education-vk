@@ -27,8 +27,8 @@ text_search/
 
 1. **Embeddings** on Hábrók: download the model once on the login node (command at the top of `slurm/embed_posts.sh`), copy `events.csv.gz` to `/scratch/$USER/final/`, then `sbatch rag_tool/text_search/slurm/embed_posts.sh`. Shards of 10,000 posts go to `/scratch/$USER/embeddings/bge_m3_posts/`; a rerun skips finished shards; at the end `merge` writes `merged/embeddings.npy` (float16, ~2 GB) and `merged/ids.csv`.
 2. **Copy** `merged/` to `data/embeddings/bge_m3_posts/merged/`.
-3. **Load** through the SSH tunnel (the writing role connects only from the server): `DB_HOST=localhost .venv/bin/python scripts/database/load_post_embeddings.py --emb data/embeddings/bge_m3_posts/merged/embeddings.npy --ids data/embeddings/bge_m3_posts/merged/ids.csv` → table `post_embeddings` (`event_id`, `embedding halfvec(1024)`).
-4. **Index** on the database server: `scripts/database/post_embeddings_index.sql` (HNSW, cosine; read access for `app_reader`).
+3. **Load** through the SSH tunnel (the writing role connects only from the server): `DB_HOST=localhost .venv/bin/python database/load_post_embeddings.py --emb data/embeddings/bge_m3_posts/merged/embeddings.npy --ids data/embeddings/bge_m3_posts/merged/ids.csv` → table `post_embeddings` (`event_id`, `embedding halfvec(1024)`).
+4. **Index** on the database server: `database/post_embeddings_index.sql` (HNSW, cosine; read access for `app_reader`).
 5. **Check**: `.venv/bin/python rag_tool/text_search/retrieve.py "что школы отправляют на фронт" -k 10`.
 
 Local test (2026-12-11, M1 CPU, first 300 posts of `events.csv.gz`): ~1 post/s on CPU, norms 1.000. The closest posts to "дети плетут маскировочные сети" were about weaving nets (cosine 0.72, 0.67, 0.67); to "письма солдатам на фронт", letters to soldiers; the English question "what do schools send to the front?" found Russian posts about parcels for soldiers (0.56–0.60).

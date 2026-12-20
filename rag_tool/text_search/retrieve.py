@@ -22,7 +22,7 @@ from pgvector import HalfVector
 from pgvector.psycopg import register_vector
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'scripts' / 'database'))
+sys.path.insert(0, str(ROOT / 'database'))
 sys.path.insert(0, str(ROOT / 'rag_tool' / 'photo_search' / 'search'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from db import Connect  # noqa: E402

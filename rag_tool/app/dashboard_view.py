@@ -49,7 +49,7 @@ def ByColumn(key, column, limit=None):
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def EventShare(key):
-    # доля событий среди всех постов пабликов (posts_monthly, scripts/database/build_posts_meta.sql);
+    # доля событий среди всех постов пабликов (posts_monthly, database/build_posts_meta.sql);
     # знаменатель — только паблики из event_publics, т. е. с хотя бы одним событием
     if not Query("SELECT to_regclass('posts_monthly') IS NOT NULL AS ok").ok.iloc[0]:
         return None

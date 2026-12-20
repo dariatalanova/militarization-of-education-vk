@@ -1,6 +1,6 @@
 #!/bin/bash
 # Загрузка в PostgreSQL: итоговый датасет (events, event_publics), затем эмбеддинги фото (photos), на CPU.
-# Индексы строятся отдельно, на самом сервере БД: scripts/database/photos_index.sql (через nohup psql)
+# Индексы строятся отдельно, на самом сервере БД: database/photos_index.sql (через nohup psql)
 # Запуск (из корня репозитория): sbatch rag_tool/photo_search/slurm/load_db.sh
 # Повторный запуск: load_final.py остановится, если events уже не пуста (тогда STEPS=photos), load продолжит photos.
 #SBATCH --job-name=load_db
@@ -18,11 +18,11 @@ STEPS=${STEPS:-"final photos"}
 module load Python/3.11.5-GCCcore-13.2.0
 source ~/venvs/photo_search/bin/activate
 
-python scripts/database/db.py
+python database/db.py
 if [[ " $STEPS " == *" final "* ]]; then
-    python -u scripts/database/load_final.py --events "$DATA/final/events.csv.gz" --publics "$DATA/final/publics.csv"
+    python -u database/load_final.py --events "$DATA/final/events.csv.gz" --publics "$DATA/final/publics.csv"
 fi
 if [[ " $STEPS " == *" photos "* ]]; then
-    python -u scripts/database/load_embeddings.py load --emb "$MERGED/embeddings.npy" --photos "$MERGED/photos.csv"
+    python -u database/load_embeddings.py load --emb "$MERGED/embeddings.npy" --photos "$MERGED/photos.csv"
 fi
-python scripts/database/db.py
+python database/db.py

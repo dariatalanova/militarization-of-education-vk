@@ -92,7 +92,7 @@ TEXTS = {
     'month': {'ru': 'месяц', 'en': 'month'},
 }
 
-# форматы событий (events.category_ids), как в scripts/llm/evaluate_categories.py. В интерфейсе концерты (6,
+# форматы событий (events.category_ids), как в llm_labelling/evaluate_categories.py. В интерфейсе концерты (6,
 # 2,6% событий) входят в «Другое» (8): FORMATS — то, что показывается, FORMAT_CODES — коды в базе за каждым
 FORMATS = {
     'ru': {1: 'Подарки солдатам', 2: 'Маскировочные сети, окопные свечи и другое', 3: 'Гумпомощь', 4: 'Встречи с участниками СВО',

@@ -12,7 +12,7 @@ embed: тексты всех постов events.csv.gz (или первых --l
 обрезаются (их число пишется в лог и в meta.json).
 
 merge: шарды -> merged/embeddings.npy (float16, N × 1024) + merged/ids.csv (row, event_id); проверяет, что посчитаны
-все посты и что нормы векторов ~1. Это вход scripts/database/load_post_embeddings.py.
+все посты и что нормы векторов ~1. Это вход database/load_post_embeddings.py.
 """
 import argparse
 import glob

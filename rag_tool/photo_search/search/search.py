@@ -31,7 +31,7 @@ import pandas as pd
 from pgvector import HalfVector
 from pgvector.psycopg import register_vector
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'scripts' / 'database'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'database'))
 from db import Connect  # noqa: E402
 
 EF_SEARCH = 200          # ширина обхода графа HNSW: больше — точнее и медленнее
