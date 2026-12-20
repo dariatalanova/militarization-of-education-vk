@@ -35,4 +35,4 @@ Local test (2026-12-11, M1 CPU, first 300 posts of `events.csv.gz`): ~1 post/s o
 
 ## Status
 
-Encoder, embedding job, loader and approach A are written and tested locally on 300 posts. Next: the full run on Hábrók, loading, then approaches B and C and the test set of questions.
+Done (2026-12-20): embeddings of all 992,289 posts (Hábrók, A100, 22 min; norms 0.9999–1.0001; 72 posts longer than 2,048 tokens truncated), loaded into `post_embeddings` from Hábrók through the tunnel, HNSW index built on the server in 12 min (graph fits into `maintenance_work_mem`, peak backend memory 2.6 GB). Approach A works: search takes ~0.3 s, encoding the question on a Mac CPU ~20 s (mostly loading the model). Next: the test set of questions, approaches B and C.

@@ -92,6 +92,7 @@ Matching publics with organizations and building the final dataset:
 - `merge_orgs.py` — merges VK groups with organizations
 - `get_orgs.py` — organization data from DaData by INN / name
 - `export_final.py` — final institutions table: type of each public (school, kindergarten, association, college, university, other = music and sports schools, additional education, non-educational)
+- `get_city_regions.py` — region of the VK city from the VK API (`database.getCities`) for publics whose region is not known otherwise → `data/vk/city_regions.csv`, used by `build_final_events.py` (the remaining publics got a region by hand from their name, description and site: `data/orgs/region_by_name.csv`)
 - `build_final_events.py` — **the final dataset**: event posts from `llm_topics_*.csv` of schools, kindergartens, their associations, colleges and universities (music and sports schools, other additional education and non-educational accounts dropped), with institution type and region, duplicates removed, event formats re-parsed → `data/events/final/`
 
 ## Letters to soldiers (`letters/`)

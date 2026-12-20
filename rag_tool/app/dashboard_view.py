@@ -4,7 +4,7 @@ import plotly.express as px
 import streamlit as st
 
 from common import MAIN, SERIES, FilterKey, FromKey, Query
-from i18n import FORMAT_SHOWN_AS, FORMATS, Lang, Number, RegionName, T, TypeName, TypeSql
+from i18n import FORMAT_SHOWN_AS, FORMATS, Lang, Number, RegionName, T, TypeName
 
 BASE = 'FROM events e JOIN event_publics ep ON ep.owner_id = e.owner_id'
 
@@ -140,7 +140,7 @@ def Render(filters):
     left, right = st.columns(2)
     with left:
         st.subheader(T('types_title'))
-        types = ByColumn(key, TypeSql())  # школа с детсадом и объединения — в школах и детсадах
+        types = ByColumn(key, 'ep.institution_type')
         st.plotly_chart(Bars(types, 40 + 34 * len(types), TypeName), width='stretch')
     with right:
         st.subheader(T('regions_title'))

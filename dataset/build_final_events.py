@@ -6,6 +6,8 @@
 2. регион — из reference_publics.csv; если его нет — по коду региона в ИНН (первые две цифры); потом по городу ВК
    (city_id), если почти все паблики этого города с известным регионом относятся к одному региону; потом по
    таблице крымских городов CRIMEA_CITIES (в справочнике почти нет крымских пабликов, по городу их не заполнить);
+   потом по региону города в ВК (data/vk/city_regions.csv, get_city_regions.py: сёла и посёлки, где мало пабликов);
+   потом по ручной разметке data/orgs/region_by_name.csv (регион по названию, описанию и сайту паблика; Claude, 2026-12-20);
 3. оставляем школы, детсады, объединения при них, колледжи и вузы; убираем дубли постов;
    заново разбираем форматы из ответа модели (category_ids без цифр из свободного текста формата 8).
 
@@ -31,6 +33,8 @@ TOPICS = sorted(glob.glob(os.path.join(ROOT, 'data', 'events', 'topics', 'llm_to
 INSTITUTIONS_FILE = os.path.join(ROOT, 'data', 'orgs', 'institutions.csv')
 REFERENCE_FILE = os.path.join(ROOT, 'data', 'orgs', 'reference_publics.csv')
 KIND_FILE = os.path.join(ROOT, 'data', 'vk', 'public_kind.csv')
+VK_CITIES_FILE = os.path.join(ROOT, 'data', 'vk', 'city_regions.csv')
+BY_NAME_FILE = os.path.join(ROOT, 'data', 'orgs', 'region_by_name.csv')
 OUT_DIR = os.path.join(ROOT, 'data', 'events', 'final')
 PUBLICS_FILE = os.path.join(OUT_DIR, 'publics.csv')
 EVENTS_FILE = os.path.join(OUT_DIR, 'events.csv.gz')
@@ -214,6 +218,14 @@ def ReadPublics():
     return publics
 
 
+def VkCityRegions():
+    # city_id -> регион по данным ВК (get_city_regions.py); нет файла — пустой словарь
+    if not os.path.exists(VK_CITIES_FILE):
+        return {}
+    cities = pd.read_csv(VK_CITIES_FILE).dropna(subset=['region'])
+    return dict(zip(cities['city_id'].astype(float), cities['region']))
+
+
 def Fill(publics, regions, source):
     # заполнить регион там, где его ещё нет
     filled = publics['region'].isna() & regions.notna()
@@ -255,6 +267,10 @@ def BuildPublics():
     # регион по городу ВК: учимся на пабликах с известным регионом
     Fill(publics, publics['city_id'].map(LearnMap(publics['city_id'], publics['region'])), 'city')
     Fill(publics, publics['city_id'].map(CRIMEA_CITIES), 'crimea_city')
+    Fill(publics, publics['city_id'].map(VkCityRegions()), 'vk_city')
+    if os.path.exists(BY_NAME_FILE):
+        by_name = pd.read_csv(BY_NAME_FILE).dropna(subset=['region']).set_index('id')['region']
+        Fill(publics, publics.index.to_series().map(by_name), 'by_name')
     print('Регион:', publics['region_source'].value_counts(dropna=False).to_dict())
 
     publics['city_id'] = publics['city_id'].astype('Int64')

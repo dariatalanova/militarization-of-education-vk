@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / 'rag_tool' / 'photo_search' / 'search'))
 sys.path.insert(0, str(ROOT / 'database'))
 from db import Connect  # noqa: E402
 from search import Filters  # noqa: E402
-from i18n import FORMAT_CODES, FORMATS, LANGS, Lang, RegionName, ShownType, T, TypeCodes, TypeName  # noqa: E402
+from i18n import FORMAT_CODES, FORMATS, LANGS, Lang, RegionName, T, TypeName  # noqa: E402
 
 DATE_MIN, DATE_MAX = date(2022, 1, 1), date(2026, 6, 30)
 
@@ -79,9 +79,8 @@ def Options():
     types = Query("""SELECT ep.institution_type, count(*) AS n FROM events e
                      JOIN event_publics ep ON ep.owner_id = e.owner_id GROUP BY 1 ORDER BY 2 DESC""")
     regions = Query('SELECT DISTINCT region FROM event_publics WHERE kept AND region IS NOT NULL ORDER BY 1')
-    # типы как в интерфейсе (i18n.TYPE_SHOWN_AS), по числу событий
-    types = types.groupby(types.institution_type.map(ShownType)).n.sum().sort_values(ascending=False)
-    return types.index.tolist(), [r for r in regions.region if r not in HIDDEN_REGIONS]
+    # типы как в базе, по числу событий
+    return types.institution_type.tolist(), [r for r in regions.region if r not in HIDDEN_REGIONS]
 
 
 def LanguageSwitch():
@@ -109,7 +108,7 @@ def SidebarFilters():
     return Filters(
         date_from=None if date_from == DATE_MIN else date_from.isoformat(),
         date_to=None if date_to == DATE_MAX else date_to.isoformat(),
-        institution_types=[c for t in chosen_types for c in TypeCodes(t)], regions=chosen_regions,
+        institution_types=list(chosen_types), regions=chosen_regions,
         exclude_regions=HIDDEN_REGIONS,
         formats=sorted(c for k in formats for c in FORMAT_CODES[k]))  # «Другое» = коды 8 и 6 (концерты)
 

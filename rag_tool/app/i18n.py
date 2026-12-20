@@ -104,12 +104,15 @@ FORMATS = {
 FORMAT_SHOWN_AS = {6: 8}
 FORMAT_CODES = {k: [k] + [c for c, shown in FORMAT_SHOWN_AS.items() if shown == k] for k in FORMATS['ru']}
 
-# типы учреждений в интерфейсе: школа с детсадом и объединения при школе — «школа», объединения при детсаде —
-# «детсад»; в базе (event_publics.institution_type) исходные значения
-TYPE_SHOWN_AS = {'школа_детсад': 'школа', 'объединение при школе': 'школа', 'объединение при детсаде': 'детсад'}
-TYPES_RU = {'школа': 'Школа', 'детсад': 'Детский сад', 'колледж': 'Колледж', 'вуз': 'Университет'}
+# типы учреждений (event_publics.institution_type) показываются как есть, без объединения: школа с детсадом
+# и объединения при школе и детсаде — отдельные типы (решение 2026-12-20, единое для всего проекта)
+TYPES_RU = {'школа': 'Школа', 'детсад': 'Детский сад', 'школа_детсад': 'Школа с детсадом',
+            'объединение при школе': 'Объединение при школе', 'объединение при детсаде': 'Объединение при детсаде',
+            'колледж': 'Колледж', 'вуз': 'Университет'}
 
-TYPES_EN = {'школа': 'School', 'детсад': 'Kindergarten', 'колледж': 'College', 'вуз': 'University'}
+TYPES_EN = {'школа': 'School', 'детсад': 'Kindergarten', 'школа_детсад': 'School with kindergarten',
+            'объединение при школе': 'School-affiliated group', 'объединение при детсаде': 'Kindergarten-affiliated group',
+            'колледж': 'College', 'вуз': 'University'}
 
 # Крым и Севастополь: короткое название с пометкой «(аннексирован)» — длинное не помещается в боковой панели
 ANNEXED = {'Республика Крым': {'ru': 'Крым', 'en': 'Crimea'},
@@ -182,23 +185,7 @@ def FormatNames(ids):
     return ', '.join(dict.fromkeys(FormatName(i) for i in (ids or [])))
 
 
-def ShownType(value):
-    return TYPE_SHOWN_AS.get(value, value)
-
-
-def TypeCodes(shown):
-    # тип в интерфейсе -> значения в базе
-    return [shown] + [v for v, s in TYPE_SHOWN_AS.items() if s == shown]
-
-
-def TypeSql(column='ep.institution_type'):
-    # тот же перевод в SQL (значения — константы из TYPE_SHOWN_AS)
-    cases = ' '.join(f"WHEN '{v}' THEN '{s}'" for v, s in TYPE_SHOWN_AS.items())
-    return f'CASE {column} {cases} ELSE {column} END'
-
-
 def TypeName(value):
-    value = ShownType(value)
     return TYPES_EN.get(value, value) if Lang() == 'en' else TYPES_RU.get(value, value)
 
 
