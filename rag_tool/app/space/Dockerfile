@@ -14,18 +14,6 @@ RUN mkdir -p $OLLAMA_MODELS && (ollama serve > /tmp/ollama-build.log 2>&1 &) \
     && for i in $(seq 1 60); do ollama list > /dev/null 2>&1 && break; sleep 1; done \
     && ollama pull $LLM_MODEL && chown -R user /opt/ollama
 
-# llama.cpp (llama-server) для подхода C (verify.py): в отличие от Ollama, ограничивает число токенов на фото.
-# Готовая сборка для CPU x64 (сама выбирает вариант под процессор); версия закреплена. Сама модель (GGUF, ~3,6 GB)
-# скачивается при запуске Space (start.sh), а не в образ: с ней выкладка образа на сборщике HF падала по памяти
-ARG LLAMA_BUILD=b12900
-# отдельным слоем, а не в apt-get выше: правка той строки сбрасывает кэш слоя Ollama, и его повторная выкладка
-# не помещается в память сборщика HF (OOMKilled)
-RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libssl3 && rm -rf /var/lib/apt/lists/*
-ENV LLAMA_SERVER=/opt/llama/llama-server VLM_DIR=/home/user/vlm VLM_URL=http://127.0.0.1:8081 VLM_IMAGE_TOKENS=256 \
-    VLM_MMPROJ=F16
-RUN curl -fsSL https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_BUILD/llama-$LLAMA_BUILD-bin-ubuntu-x64.tar.gz \
-    | tar xz -C /opt && mv /opt/llama-$LLAMA_BUILD /opt/llama
-
 # torch только для CPU: колесо с CUDA из PyPI в разы больше и здесь не нужно
 RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.11.0
 COPY requirements.txt .

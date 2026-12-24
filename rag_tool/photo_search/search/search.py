@@ -48,6 +48,8 @@ class Filters:
     regions: list[str] = field(default_factory=list)            # event_publics.region
     formats: list[int] = field(default_factory=list)            # форматы 1–8: хотя бы один из (events.category_ids)
     exclude_regions: list[str] = field(default_factory=list)    # регионы, которые не показывать (интерфейс)
+    text_like: list[str] = field(default_factory=list)          # шаблоны ILIKE по тексту поста (дашборд по вопросу)
+    text_any: bool = False                                      # шаблоны через OR (иначе — все сразу, AND)
 
     def Sql(self):
         # условия на events e и event_publics ep и их параметры
@@ -67,6 +69,9 @@ class Filters:
         if self.formats:
             conditions.append('e.category_ids && %(formats)s::smallint[]')
             params['formats'] = [int(f) for f in self.formats]
+        if self.text_like:
+            conditions.append(f"e.post_text ILIKE {'ANY' if self.text_any else 'ALL'}(%(text_like)s)")
+            params['text_like'] = list(self.text_like)
         if self.exclude_regions:
             # паблики без региона остаются
             conditions.append('coalesce(ep.region, \'\') <> ALL(%(exclude_regions)s)')

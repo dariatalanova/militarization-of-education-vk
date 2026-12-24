@@ -8,30 +8,10 @@ import streamlit as st
 LANGS = {'ru': 'RU', 'en': 'EN'}
 
 TEXTS = {
-    'filters': {'ru': 'Фильтры', 'en': 'Filters'},
-    'period': {'ru': 'Период', 'en': 'Period'},
-    'type': {'ru': 'Тип учреждения', 'en': 'Institution type'},
-    'region': {'ru': 'Регион', 'en': 'Region'},
     'annexed': {'ru': 'аннексирован', 'en': 'annexed'},
-    'format': {'ru': 'Формат события', 'en': 'Event format'},
-    'all': {'ru': 'все', 'en': 'all'},
-    'page_search': {'ru': 'Поиск по фото', 'en': 'Photo search'},
-    'page_dashboard': {'ru': 'Дашборд', 'en': 'Dashboard'},
     # поиск
     'loading_model': {'ru': 'Загружается модель для запросов (один раз после запуска)…',
                       'en': 'Loading the query model (once after start)…'},
-    'query': {'ru': 'Что ищем', 'en': 'What to look for'},
-    'query_placeholder': {'ru': 'например: дети плетут маскировочные сети',
-                          'en': 'e.g. children weaving camouflage nets'},
-    'search_button': {'ru': 'Искать', 'en': 'Search'},
-    'precise': {'ru': 'Более точные результаты (дольше, ~{sec} с)', 'en': 'More accurate results (slower, ~{sec} s)'},
-    'precise_help': {
-        'ru': 'Языковая модель переписывает запрос в несколько коротких описаний того, что может быть на '
-              'фото, по-русски и по-английски, и поиск идёт по ним. Обычно находит точнее, особенно для местных '
-              'символов и сложных запросов, но ждать дольше.',
-        'en': 'A language model rewrites the query into several short descriptions of what a photo may '
-              'show, in Russian and English, and the search uses them. Usually more accurate, especially for local '
-              'symbols and complex queries, but slower.'},
     'rewriting': {'ru': 'Модель переписывает запрос…', 'en': 'The model is rewriting the query…'},
     'llm_unavailable': {'ru': 'Модель для переписывания запроса недоступна, поиск выполнен по запросу как есть.',
                         'en': 'The query-rewriting model is unavailable; the query was searched as is.'},
@@ -48,48 +28,137 @@ TEXTS = {
     'formats_label': {'ru': 'Формат', 'en': 'Format'},
     'similarity': {'ru': 'Сходство', 'en': 'Similarity'},
     'post_text': {'ru': 'Текст поста', 'en': 'Post text (Russian)'},
-    # подход C: проверка фото моделью
-    'verify_button': {'ru': 'Отобрать фото', 'en': 'Select photos'},
-    'verify_help': {
-        'ru': 'Модель, которая видит изображения, смотрит на каждое фото первых постов выдачи и решает, '
-              'показано ли на нём то, что вы ищете: {n} постов, ~{min} мин. Подходящие посты показываются первыми, отклонённые — в '
-              'свёрнутом блоке ниже. Это медленно: не уходите со страницы и не меняйте запрос, пока идёт проверка.',
-        'en': 'A vision-language model looks at each photo of the top posts and decides whether it '
-              'shows what you are looking for: {n} posts, ~{min} min. Matching posts come first, rejected ones are folded below. This is '
-              'slow: stay on the page and do not change the query while it runs.'},
-    'verify_progress': {'ru': 'Модель проверила {done} из {total} фото, осталось ~{left:.0f} с',
-                        'en': 'The model checked {done} of {total} photos, ~{left:.0f} s left'},
-    'verify_summary': {
-        'ru': 'Модель проверила {checked} постов за {sec:.0f} с: подходят {relevant}, не подошли {rejected}.',
-        'en': 'The model checked {checked} posts in {sec:.0f} s: {relevant} match, {rejected} do not.'},
-    'verify_failed': {'ru': 'Не удалось проверить {n} фото (не скачались или модель не ответила): их нет в списках.',
-                      'en': '{n} photos could not be checked (download or model error) and are not listed.'},
-    'verify_reset': {'ru': 'Вернуть всю выдачу без отбора', 'en': 'Back to the full results'},
-    'verify_none': {'ru': 'Модель не нашла подходящих фото среди проверенных.',
-                    'en': 'The model found no matching photos among those checked.'},
-    'verify_rejected': {'ru': 'Не подошли по мнению модели ({n})', 'en': 'Rejected by the model ({n})'},
-    'verdict_yes': {'ru': 'модель: подходит ({p:.2f})', 'en': 'model: matches ({p:.2f})'},
-    'verdict_no': {'ru': 'модель: не подходит ({p:.2f})', 'en': 'model: no match ({p:.2f})'},
+    # инструмент: вопрос и роутер (tool_view.py)
+    'app_title': {'ru': 'Школы и война', 'en': 'Schools and the war'},
+    'question': {'ru': 'Вопрос', 'en': 'Question'},
+    'question_placeholder': {'ru': 'Спросите о числах, о том, что и как делали, или попросите показать фото',
+                             'en': 'Ask about numbers, about what was done and how, or ask to see photos'},
+    'ask_button': {'ru': 'Спросить', 'en': 'Ask'},
+    'examples': {'ru': 'Примеры', 'en': 'Examples'},
+    'routing': {'ru': 'Определяю тип вопроса…', 'en': 'Working out the type of question…'},
+    'router_unavailable': {'ru': 'языковая модель недоступна (она работает только в онлайн-версии): показан поиск '
+                                 'по фото',
+                           'en': 'the language model is unavailable (it runs only in the online version): showing '
+                                 'the photo search'},
+    'filters_from_question': {'ru': 'фильтры из вопроса: {filters}', 'en': 'filters from the question: {filters}'},
+    'region_not_found': {'ru': '«{region}» (регион не распознан, не учитывается)',
+                         'en': '"{region}" (region not recognised, ignored)'},
+    'overview_title': {'ru': 'Обзор данных', 'en': 'Data overview'},
+    'dashboard_for_question': {'ru': 'Данные по вопросу', 'en': 'Data for the question'},
+    'mentions': {'ru': 'посты, где упоминается {words}', 'en': 'posts mentioning {words}'},
+    'or': {'ru': 'или', 'en': 'or'},
+    # группы регионов (router.GROUPS); n — сколько регионов
+    'group_border_ukraine': {'ru': 'регионы на границе с Украиной ({n})', 'en': 'regions bordering Ukraine ({n})'},
+    'group_cfd': {'ru': 'Центральный федеральный округ', 'en': 'Central Federal District'},
+    'group_nwfd': {'ru': 'Северо-Западный федеральный округ', 'en': 'Northwestern Federal District'},
+    'group_sfd': {'ru': 'Южный федеральный округ', 'en': 'Southern Federal District'},
+    'group_ncfd': {'ru': 'Северо-Кавказский федеральный округ', 'en': 'North Caucasian Federal District'},
+    'group_vfd': {'ru': 'Приволжский федеральный округ', 'en': 'Volga Federal District'},
+    'group_ufd': {'ru': 'Уральский федеральный округ', 'en': 'Ural Federal District'},
+    'group_sibfd': {'ru': 'Сибирский федеральный округ', 'en': 'Siberian Federal District'},
+    'group_fefd': {'ru': 'Дальневосточный федеральный округ', 'en': 'Far Eastern Federal District'},
+    'no_filters': {'ru': 'в вопросе нет фильтров: все данные', 'en': 'the question has no filters: all data'},
+    # количественный вопрос (эксперимент 1: rag_tool/sql/templates.py, запасной вариант — llm_sql.py)
+    'ask_thinking': {'ru': 'Модель выбирает запрос и база считает (~{sec} с)…',
+                     'en': 'The model is choosing a query and the database is counting (~{sec} s)…'},
+    'ask_template': {'ru': 'Запрос по шаблону «{name}»: модель выбрала шаблон и его параметры, SQL собран кодом.',
+                     'en': 'Query from the template "{name}": the model chose the template and its parameters, the '
+                           'SQL was built by code.'},
+    'ask_llm_sql': {'ru': 'Ни один шаблон не подошёл: SQL-запрос написала модель, проверьте его.',
+                    'en': 'No template fitted: the SQL query was written by the model, check it.'},
+    'ask_unavailable': {'ru': 'Языковая модель недоступна (она работает только в онлайн-версии), поэтому '
+                              'числовые вопросы здесь не работают.',
+                        'en': 'The language model is unavailable (it runs only in the online version), so questions '
+                              'about numbers do not work here.'},
+    'ask_explaining': {'ru': 'Модель пишет ответ по результату (~{sec} с)…',
+                       'en': 'The model is writing an answer from the result (~{sec} s)…'},
+    # качественный вопрос (эксперимент 2, posts_view.py)
+    'loading_text_model': {'ru': 'Загружается модель для поиска по текстам (один раз после запуска)…',
+                           'en': 'Loading the text search model (once after start)…'},
+    'searching_posts': {'ru': 'Ищу посты…', 'en': 'Searching posts…'},
+    'no_posts': {'ru': 'Подходящих постов не найдено.', 'en': 'No matching posts found.'},
+    'posts_title': {'ru': 'Найденные посты', 'en': 'Posts found'},
+    'answering': {'ru': 'Модель читает посты и пишет ответ (~{sec} с)…',
+                  'en': 'The model is reading the posts and writing an answer (~{sec} s)…'},
+    'answer_unavailable': {'ru': 'Языковая модель недоступна (она работает только в онлайн-версии): ниже только '
+                                 'найденные посты.',
+                           'en': 'The language model is unavailable (it runs only in the online version): only the '
+                                 'posts found are shown below.'},
+    'answer_note': {'ru': 'Ответ написала языковая модель по {n} постам ниже (по началу каждого); номера в скобках — '
+                          'номера постов. Модель может ошибаться: проверьте по постам.',
+                    'en': 'Written by a language model from the {n} posts below (the beginning of each); numbers in '
+                          'brackets are post numbers. The model can make mistakes: check against the posts.'},
+    'cited': {'ru': 'есть в ответе', 'en': 'cited'},
+    'full_text': {'ru': 'Показать весь текст', 'en': 'Show the full text'},
+    'ask_sql': {'ru': 'SQL-запрос', 'en': 'SQL query'},
+    'ask_table': {'ru': 'Таблица', 'en': 'Table'},
+    'ask_failed': {'ru': 'Не получилось ответить: запрос модели не выполнился ({error}).',
+                   'en': 'Could not answer: the query written by the model failed ({error}).'},
+    'ask_refused': {'ru': 'Модель решила, что на этот вопрос по данным ответить нельзя: {why}',
+                    'en': 'The model decided that the data cannot answer this question: {why}'},
+    'ask_empty': {'ru': 'Запрос выполнился, но ничего не нашёл.', 'en': 'The query ran but found nothing.'},
+    'ask_truncated': {'ru': 'Показаны первые {n} строк.', 'en': 'The first {n} rows are shown.'},
     # дашборд
     'counting': {'ru': 'Считаю…', 'en': 'Calculating…'},
-    'events': {'ru': 'События', 'en': 'Events'},
-    'events_axis': {'ru': 'события', 'en': 'events'},
+    'events': {'ru': 'Мероприятия о войне в Украине', 'en': 'Events about the war in Ukraine'},
+    'events_axis': {'ru': 'мероприятия', 'en': 'events'},
     'publics': {'ru': 'Паблики учреждений', 'en': 'Institution publics'},
     'regions': {'ru': 'Регионы', 'en': 'Regions'},
-    'no_events': {'ru': 'По этим фильтрам событий нет.', 'en': 'No events for these filters.'},
-    'events_by_month': {'ru': 'События по месяцам', 'en': 'Events per month'},
-    'share_title': {'ru': 'Доля событий среди всех постов', 'en': 'Share of events among all posts'},
-    'share_note': {'ru': 'Знаменатель — все посты пабликов, у которых есть хотя бы одно событие.',
-                   'en': 'Denominator: all posts of the publics that have at least one event.'},
-    'formats_by_month': {'ru': 'Форматы событий по месяцам', 'en': 'Event formats per month'},
-    'formats_note': {'ru': 'У поста может быть несколько форматов, поэтому сумма по форматам больше числа событий.',
-                     'en': 'A post can have several formats, so the formats add up to more than the events.'},
-    'format_legend': {'ru': 'формат', 'en': 'format'},
+    'no_events': {'ru': 'Мероприятий нет.', 'en': 'No events.'},
+    'events_by_day': {'ru': 'Мероприятия о войне в Украине по дням', 'en': 'Events about the war in Ukraine per day'},
+    'share_title': {'ru': 'Доля мероприятий о войне в Украине среди всех постов',
+                    'en': 'Share of events about the war in Ukraine among all posts'},
+    'formats_title': {'ru': 'Форматы мероприятий', 'en': 'Event formats'},
     'types_title': {'ru': 'Типы учреждений', 'en': 'Institution types'},
-    'regions_title': {'ru': 'Регионы, топ-20', 'en': 'Top 20 regions'},
-    'monthly_table': {'ru': 'Таблица по месяцам', 'en': 'Monthly table'},
-    'all_events': {'ru': 'все события', 'en': 'all events'},
-    'month': {'ru': 'месяц', 'en': 'month'},
+    'regions_title': {'ru': 'Мероприятия на 10 тыс. несовершеннолетних по регионам',
+                      'en': 'Events per 10,000 minors by region'},
+    'per_minors': {'ru': 'на 10 тыс. несовершеннолетних', 'en': 'per 10,000 minors'},
+}
+
+# примеры вопросов: количественный, качественный, по фото (не из тестовых наборов экспериментов)
+EXAMPLES = {
+    'ru': ['Как менялось число встреч с участниками СВО по месяцам?', 'Как детские сады собирают гуманитарную помощь?',
+           'Покажи, как дети плетут маскировочные сети'],
+    'en': ['How did meetings with war veterans change by month?', 'How do kindergartens collect humanitarian aid?',
+           'Show children weaving camouflage nets'],
+}
+
+# названия столбцов, которые пишет модель в SQL (правила в rag_tool/sql/llm_sql.py), — подписи графиков и таблиц
+COLUMNS = {
+    'events': {'ru': 'Мероприятия', 'en': 'Events'}, 'publics': {'ru': 'Учреждения', 'en': 'Institutions'},
+    'share': {'ru': 'Доля', 'en': 'Share'}, 'month': {'ru': 'Месяц', 'en': 'Month'}, 'year': {'ru': 'Год', 'en': 'Year'},
+    'region': {'ru': 'Регион', 'en': 'Region'}, 'institution_type': {'ru': 'Тип учреждения', 'en': 'Institution type'},
+    'format': {'ru': 'Формат', 'en': 'Format'}, 'posts': {'ru': 'Посты', 'en': 'Posts'},
+    'n_posts': {'ru': 'Все посты', 'en': 'All posts'}, 'n_events': {'ru': 'Мероприятия', 'en': 'Events'},
+    'city_name': {'ru': 'Город', 'en': 'City'}, 'public_name': {'ru': 'Паблик', 'en': 'Public'},
+    'avg_events': {'ru': 'Мероприятий в среднем', 'en': 'Average events'},
+    'per_10k_minors': {'ru': 'На 10 тыс. несовершеннолетних', 'en': 'Per 10,000 minors'},
+    'day': {'ru': 'День', 'en': 'Day'},
+}
+
+# шаблоны запросов (rag_tool/sql/templates.py, подход 2 эксперимента 1)
+TEMPLATE_NAMES = {
+    'total': {'ru': 'итог', 'en': 'total'}, 'by_time': {'ru': 'по времени', 'en': 'over time'},
+    'share': {'ru': 'доля среди всех постов', 'en': 'share of all posts'},
+    'by_region': {'ru': 'по регионам', 'en': 'by region'}, 'by_city': {'ru': 'по городам', 'en': 'by city'},
+    'by_type': {'ru': 'по типам учреждений', 'en': 'by institution type'},
+    'by_type_time': {'ru': 'типы учреждений по времени', 'en': 'institution types over time'},
+    'by_format': {'ru': 'по форматам', 'en': 'by format'},
+    'by_format_time': {'ru': 'форматы по времени', 'en': 'formats over time'},
+    'top_publics': {'ru': 'учреждения', 'en': 'institutions'},
+}
+
+# названия форматов в схеме dash (formats.name_ru, database/dash_views.sql) — модель возвращает их
+DB_FORMATS = {
+    'Подарки солдатам': {'ru': 'Подарки солдатам', 'en': 'Gifts for soldiers'},
+    'Маскировочные сети, окопные свечи и другое': {'ru': 'Маскировочные сети, окопные свечи и другое',
+                                                   'en': 'Camouflage nets, trench candles and more'},
+    'Гумпомощь': {'ru': 'Гумпомощь', 'en': 'Humanitarian aid'},
+    'Встречи с участниками СВО': {'ru': 'Встречи с участниками СВО', 'en': 'Meetings with war veterans'},
+    'Музеи и выставки': {'ru': 'Музеи и выставки', 'en': 'Museums and exhibitions'},
+    'Концерты': {'ru': 'Концерты', 'en': 'Concerts'},
+    'Уроки и классные часы': {'ru': 'Уроки и классные часы', 'en': 'Lessons and class hours'},
+    'Другое': {'ru': 'Другое', 'en': 'Other'},
 }
 
 # форматы событий (events.category_ids), как в llm_labelling/evaluate_categories.py. В интерфейсе концерты (6,

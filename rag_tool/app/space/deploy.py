@@ -37,11 +37,14 @@ FILES = {
     'rag_tool/photo_search/queries/sanity_queries.csv': ROOT / 'rag_tool/photo_search/queries/sanity_queries.csv',
     'rag_tool/photo_search/queries/null_queries.csv': ROOT / 'rag_tool/photo_search/queries/null_queries.csv',
     **{f'rag_tool/app/{n}': ROOT / 'rag_tool/app' / n
-       for n in ['app.py', 'common.py', 'faces.py', 'i18n.py', 'search_view.py', 'dashboard_view.py',
+       for n in ['app.py', 'common.py', 'faces.py', 'i18n.py', 'tool_view.py', 'search_view.py', 'posts_view.py',
+                 'dashboard_view.py', 'map/regions.geojson', 'map/minors.csv',
                  'models/face_detection_yunet_2023mar.onnx']},
     **{f'rag_tool/photo_search/search/{n}': ROOT / 'rag_tool/photo_search/search' / n
-       for n in ['search.py', 'text_encoder.py', 'rewrite.py', 'rewrite_benchmark.py', 'verify.py', 'similarity_profile.py']},
+       for n in ['search.py', 'text_encoder.py', 'rewrite.py', 'rewrite_benchmark.py', 'similarity_profile.py']},
     'database/db.py': ROOT / 'database/db.py',
+    **{f'rag_tool/{n}': ROOT / 'rag_tool' / n
+       for n in ['llm.py', 'router.py', 'answer.py', 'sql/llm_sql.py', 'sql/templates.py', 'text_search/retrieve.py', 'text_search/encoder.py']},
 }
 
 
@@ -52,8 +55,13 @@ def Secrets():
         raise SystemExit(f'В .env нет {", ".join(missing)}')
     if env['DB_HOST'] in ('localhost', '127.0.0.1'):
         raise SystemExit('DB_HOST в .env — localhost (туннель); для Space нужен внешний адрес сервера')
-    return {'DB_HOST': env['DB_HOST'], 'DB_PORT': env.get('DB_PORT') or '5432', 'DB_NAME': env['DB_NAME'],
-            'DB_USER': env['APP_DB_USER'], 'DB_PASSWORD': env['APP_DB_PASSWORD'], 'DB_SSLMODE': 'require'}
+    secrets = {'DB_HOST': env['DB_HOST'], 'DB_PORT': env.get('DB_PORT') or '5432', 'DB_NAME': env['DB_NAME'],
+               'DB_USER': env['APP_DB_USER'], 'DB_PASSWORD': env['APP_DB_PASSWORD'], 'DB_SSLMODE': 'require'}
+    # языковая модель через API (rag_tool/llm.py): ключ — только секретом Space
+    for key in ('LLM_API_KEY', 'LLM_API_MODEL', 'LLM_API_URL'):
+        if env.get(key):
+            secrets[key] = env[key]
+    return secrets
 
 
 def CheckSleep(api):

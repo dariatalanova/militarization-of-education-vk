@@ -14,3 +14,4 @@ dotenv
 opencv-python-headless
 pymorphy3
 wordcloud
+openpyxl

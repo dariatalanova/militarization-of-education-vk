@@ -2,8 +2,9 @@
 по-английски, на каком бы языке ни был запрос. Векторы описаний (MetaCLIP 2, text_encoder.py) усредняются в один
 вектор запроса (search.py, QueryVector).
 
-Модель работает в Ollama (родной API /api/chat: он умеет отключать рассуждения, задавать число потоков и отдаёт
-число токенов и время). Переменные окружения: LLM_URL (по умолчанию http://localhost:11434), LLM_MODEL
+Модель — та же, что у всего инструмента (rag_tool/llm.py): с ключом LLM_API_KEY — через API (Qwen3-235B-A22B,
+с 2026-12-24), без ключа — в Ollama (родной API /api/chat: он умеет отключать рассуждения, задавать число потоков и
+отдаёт число токенов и время; результаты эксперимента 3 до 2026-12-24 посчитаны с qwen3-vl:4b в Ollama). Переменные окружения: LLM_URL (по умолчанию http://localhost:11434), LLM_MODEL
 (qwen3-vl:4b-instruct), LLM_THREADS (число потоков; по умолчанию Ollama берёт число физических ядер).
 У моделей с рассуждениями (qwen3) они отключаются: с ними ответ в десятки раз медленнее.
 В HF Space Ollama работает в том же контейнере (rag_tool/app/space/). Сравнение моделей по скорости —
@@ -17,11 +18,15 @@ import csv
 import json
 import os
 import re
+import sys
 import time
 from functools import lru_cache
 from pathlib import Path
 
 import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # rag_tool: llm.py
+import llm  # noqa: E402
 
 # адрес без /v1: раньше здесь был OpenAI-совместимый API, старое значение переменной тоже подходит
 LLM_URL = re.sub(r'/v1/?$', '', os.environ.get('LLM_URL', 'http://localhost:11434').rstrip('/'))
@@ -135,6 +140,9 @@ def Ask(query, model=LLM_MODEL, n=N_PER_LANG, schema=True, threads=LLM_THREADS):
                 {'role': 'user', 'content': UserMessage(EXAMPLE[0])},
                 {'role': 'assistant', 'content': json.dumps(example, ensure_ascii=False)},
                 {'role': 'user', 'content': UserMessage(query)}]
+    if llm.REMOTE and model == LLM_MODEL:  # через API: модель инструмента (llm.LLM_MODEL); замер Ollama (rewrite_benchmark) — локально
+        answer, api = llm.Json(messages, SCHEMA, num_predict=1000)
+        return Clean(answer, n), {'model': llm.LLM_MODEL, **api}
     options = {'temperature': 0, 'seed': 0, 'num_predict': 1000}
     if threads:
         options['num_thread'] = threads
@@ -146,12 +154,7 @@ def Ask(query, model=LLM_MODEL, n=N_PER_LANG, schema=True, threads=LLM_THREADS):
     r = requests.post(f'{LLM_URL}/api/chat', json=body, timeout=600)
     r.raise_for_status()
     data = r.json()
-    answer = json.loads(data['message']['content'])
-    # повторы убираются: маленькая модель иногда пишет одно описание трижды, а одинаковые векторы ничего не дают
-    result = {lang: list(dict.fromkeys(s.strip() for s in answer.get(lang, []) if isinstance(s, str) and s.strip()))[:n]
-              for lang in ('ru', 'en')}
-    if not result['ru'] and not result['en']:
-        raise ValueError(f'Модель не дала описаний: {answer}')
+    result = Clean(json.loads(data['message']['content']), n)
     ns = 1e9  # Ollama отдаёт длительности в наносекундах
     stats = {'model': model, 'seconds': round(time.time() - start, 1),
              'load': round(data.get('load_duration', 0) / ns, 1),
@@ -160,6 +163,15 @@ def Ask(query, model=LLM_MODEL, n=N_PER_LANG, schema=True, threads=LLM_THREADS):
              'output_tokens': data.get('eval_count', 0),
              'output_seconds': round(data.get('eval_duration', 0) / ns, 1)}
     return result, stats
+
+
+def Clean(answer, n=N_PER_LANG):
+    # повторы убираются: маленькая модель иногда пишет одно описание трижды, а одинаковые векторы ничего не дают
+    result = {lang: list(dict.fromkeys(s.strip() for s in answer.get(lang, []) if isinstance(s, str) and s.strip()))[:n]
+              for lang in ('ru', 'en')}
+    if not result['ru'] and not result['en']:
+        raise ValueError(f'Модель не дала описаний: {answer}')
+    return result
 
 
 @lru_cache(maxsize=512)
@@ -176,7 +188,9 @@ def Texts(rewrites):
 
 
 def Ready():
-    # Ollama поднята и модель на месте
+    # API: ключ действует; Ollama: поднята и модель на месте
+    if llm.REMOTE:
+        return llm.Ready()
     try:
         r = requests.get(f'{LLM_URL}/api/tags', timeout=5)
         return r.ok and any(m['name'] == LLM_MODEL for m in r.json().get('models', []))

@@ -1,4 +1,5 @@
-"""Запуск Streamlit в Space с загрузкой модели запросов сразу при старте контейнера, а не при первом посещении.
+"""Запуск Streamlit в Space с загрузкой моделей запросов (MetaCLIP для фото, bge-m3 для постов) сразу при старте
+контейнера, а не при первом посещении.
 
 Streamlit выполняет app.py только когда кто-то открыл страницу, поэтому без этого первый посетитель после сна
 Space ждёт загрузку MetaCLIP. Здесь модель начинает грузиться в фоновом потоке того же процесса; app.py потом
@@ -14,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'rag_tool' / 'photo_search' / 'search'))
 sys.path.insert(0, str(ROOT / 'rag_tool' / 'app'))
+sys.path.insert(0, str(ROOT / 'rag_tool' / 'text_search'))
 
 import text_encoder  # noqa: E402
 
@@ -22,6 +24,19 @@ def Preload():
     start = time.time()
     text_encoder.Encode(['прогрев'])  # загрузка и первый проход (он медленнее следующих)
     print(f'text_encoder: готов через {time.time() - start:.1f} с после старта', flush=True)
+    PreloadText()  # после MetaCLIP, в том же потоке: одновременный импорт transformers из двух потоков падает
+
+
+def PreloadText():
+    # bge-m3 для поиска по текстам (эксперимент 2): ~2,3 GB скачиваются из HF при каждом старте (в образ не кладутся:
+    # большие слои не помещаются в память сборщика HF), потом загрузка и первый проход
+    start = time.time()
+    try:
+        import encoder
+        encoder.Encode(['прогрев'])
+        print(f'encoder (bge-m3): готов через {time.time() - start:.1f} с после старта', flush=True)
+    except Exception as e:  # noqa: BLE001
+        print('encoder (bge-m3): не загрузился, поиск по постам не работает:', repr(e)[:300], flush=True)
 
 
 def CheckFaces():

@@ -1,4 +1,4 @@
-"""Общее для страниц интерфейса: соединение с базой, язык и фильтры, цвета графиков."""
+"""Общее для частей интерфейса: соединение с базой, пути к модулям инструмента, язык и фильтры, цвета графиков."""
 import sys
 from datetime import date
 from pathlib import Path
@@ -11,9 +11,11 @@ from pgvector.psycopg import register_vector
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'rag_tool' / 'photo_search' / 'search'))
 sys.path.insert(0, str(ROOT / 'database'))
+sys.path.insert(0, str(ROOT / 'rag_tool' / 'text_search'))
+sys.path.insert(0, str(ROOT / 'rag_tool'))
 from db import Connect  # noqa: E402
 from search import Filters  # noqa: E402
-from i18n import FORMAT_CODES, FORMATS, LANGS, Lang, RegionName, T, TypeName  # noqa: E402
+from i18n import LANGS  # noqa: E402
 
 DATE_MIN, DATE_MAX = date(2022, 1, 1), date(2026, 6, 30)
 
@@ -89,35 +91,17 @@ def LanguageSwitch():
                          label_visibility='collapsed')
 
 
-def SidebarFilters():
-    # фильтры в боковой панели, общие для всех страниц (значения хранятся в session_state по key);
-    # в фильтрах выбираются значения из базы (по-русски), переводится только подпись
-    types, regions = Options()
-    st.sidebar.header(T('filters'))
-    period = st.sidebar.date_input(T('period'), value=(DATE_MIN, DATE_MAX), min_value=DATE_MIN, max_value=DATE_MAX,
-                                   format='DD.MM.YYYY', key='period')
-    chosen_types = st.sidebar.multiselect(T('type'), types, format_func=TypeName, key='types', placeholder=T('all'))
-    chosen_regions = st.sidebar.multiselect(T('region'), sorted(regions, key=RegionName), format_func=RegionName,
-                                            key='regions',
-                                            placeholder=T('all'))
-    formats = st.sidebar.multiselect(T('format'), list(FORMATS['ru']),
-                                     format_func=lambda k: FORMATS[Lang()][k], key='formats',
-                                     placeholder=T('all'))
-    date_from = period[0] if len(period) > 0 else DATE_MIN
-    date_to = period[1] if len(period) > 1 else DATE_MAX
-    return Filters(
-        date_from=None if date_from == DATE_MIN else date_from.isoformat(),
-        date_to=None if date_to == DATE_MAX else date_to.isoformat(),
-        institution_types=list(chosen_types), regions=chosen_regions,
-        exclude_regions=HIDDEN_REGIONS,
-        formats=sorted(c for k in formats for c in FORMAT_CODES[k]))  # «Другое» = коды 8 и 6 (концерты)
+def NoFilters():
+    # все видимые данные: без оккупированных регионов, кроме Крыма (для дашборда, где фильтров нет)
+    return Filters(date_from=None, date_to=None, institution_types=[], regions=[], exclude_regions=HIDDEN_REGIONS,
+                   formats=[])
 
 
 def FilterKey(filters):
     # фильтры -> хэшируемый ключ для st.cache_data
     return (filters.date_from, filters.date_to, tuple(filters.institution_types), tuple(filters.regions),
-            tuple(filters.formats), tuple(filters.exclude_regions))
+            tuple(filters.formats), tuple(filters.exclude_regions), tuple(filters.text_like), filters.text_any)
 
 
 def FromKey(key):
-    return Filters(key[0], key[1], list(key[2]), list(key[3]), list(key[4]), list(key[5]))
+    return Filters(key[0], key[1], list(key[2]), list(key[3]), list(key[4]), list(key[5]), list(key[6]), key[7])
