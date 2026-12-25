@@ -5,7 +5,7 @@ Search in Russian or English over photos that Russian schools, kindergartens, co
 Documents:
 
 - [Proposal](../docs/ml_project_proposal.pdf)
-- [Report](../docs/report_photo_search.pdf) (updated 2026-12-24 with evaluation 2; editable copy `report_photo_search.docx`; the first version is in git history)
+- [Report](../docs/report_photo_search.pdf) (updated 2026-12-24 with evaluation 2)
 - [Evaluation 1](../docs/evaluation_photo_search.csv) (2026-12-10, B with Qwen3-VL-4B, used in the report): manual relevance scores (0–2) of approaches A and B for 25 queries in Russian and English
 - [Evaluation 2](../docs/evaluation_photo_search_api.csv) (2026-12-24, B and C with the API models, see Results): scores (0–3) of approaches A, B and C for the same 25 queries in both languages
 
